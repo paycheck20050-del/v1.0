@@ -1362,7 +1362,7 @@ end
 --
 ]==])
 print("Parte 4 de 11 guardada")
--- BODY LOCK: parte 5 de 11 (pegar y ejecutar en orden)
+-- BODY LOCK: parte 5 de 9 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local function findItems()
@@ -1600,8 +1600,109 @@ local function dumpItems()
     print("Detectados por el ESP:", #findItems())
     print("=======================")
 end
+
+--==================================================
+-- ESP PLANTAS DE AZURE + REGALOS (NAVIDAD)
+--==================================================
+
+local EventESPRunning = false
+local EventObjects = {}
+local EventHolder = nil
+
+local EventSettings = {
+    Plants = false,
+    Gifts = false,
+
+    -- radio del circulo de las plantas, en studs
+    PlantRadius = 25,
+    RingThickness = 0.6,
+
+    ShowDistance = true,
+    Highlight = true,
+    TextSize = 12,
+    ScanRate = 2,
+
+    PlantColor = Color3.fromRGB(180, 80, 255),
+    GiftColor = Color3.fromRGB(255, 215, 60),
+
+    -- palabras que se buscan en el nombre de los objetos
+    PlantKeywords = {"seeker", "bulb", "stigmat", "bloom", "plant"},
+    GiftKeywords = {"gift", "present", "regalo"},
+}
+
+local EventLabels = {
+    Plant = "Planta de Azure",
+    Gift = "Regalo",
+}
+
+local function eventNameMatches(name, keywords)
+    name = string.lower(name)
+
+    for _, keyword in ipairs(keywords) do
+        if string.find(name, keyword, 1, true) then
+            return true
+        end
+    end
+
+    return false
+end
+--
+
+-- devuelve "Plant", "Gift" o nil
+local function getEventKind(object)
+    if not (object:IsA("Model")
+        or object:IsA("BasePart")
+        or object:IsA("Tool")) then
+        return nil
+    end
+
+    if EventSettings.Plants
+        and eventNameMatches(object.Name, EventSettings.PlantKeywords) then
+        return "Plant"
+    end
+
+    if EventSettings.Gifts
+        and eventNameMatches(object.Name, EventSettings.GiftKeywords) then
+        return "Gift"
+    end
+
+    return nil
+end
+--
+
+local function hasEventAncestor(object)
+    local parent = object.Parent
+
+    while parent and parent ~= Workspace do
+        if getEventKind(parent) then
+            return true
+        end
+
+        parent = parent.Parent
+    end
+
+    return false
+end
+--
+
+-- busca en todo el Workspace (menos los jugadores y la camara)
+local function findEventObjects()
+    local list = {}
+    local playersFolder = Workspace:FindFirstChild("Players")
+
+    for _, child in ipairs(Workspace:GetChildren()) do
+        if child ~= playersFolder
+            and child ~= Workspace.CurrentCamera
+            and child ~= LocalPlayer.Character
+            and not child:IsA("Terrain") then
+            local candidates = child:GetDescendants()
+            candidates[#candidates + 1] = child
+
+            for _, object in ipairs(candidates) do
+                local kind = getEventKind(object)
+
 ]==])
-print("Parte 5 de 11 guardada")
+print("Parte 5 de 9 guardada")
 -- BODY LOCK: parte 6 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
@@ -1615,7 +1716,9 @@ local EventHolder = nil
 local EventCache = {}
 local EventForceScan = false
 
-local BasePlantKeywords = {"seeker", "bulb", "stigmat", "bloom", "plant"}
+local BasePlantKeywords = {"groundbulb", "seeker", "stigmatize", "bulb"}
+-- se ignoran los objetos cuya ruta contenga estas palabras (decoracion del mapa)
+local BaseIgnoreKeywords = {"assortment", "mapbuild", "projectile", "template"}
 local BaseGiftKeywords = {"gift", "present", "regalo"}
 local RangeKeywords = {"range", "radius", "aura", "zone", "area", "detect"}
 
@@ -1643,6 +1746,7 @@ local EventSettings = {
     GiftColor = Color3.fromRGB(255, 215, 60),
 
     PlantKeywords = table.clone(BasePlantKeywords),
+    IgnoreKeywords = table.clone(BaseIgnoreKeywords),
     GiftKeywords = table.clone(BaseGiftKeywords),
 }
 
@@ -1736,6 +1840,10 @@ local function classifyEventObject(object, any)
     local kind = getEventKind(object, any)
 
     if not kind or isIgnoredEventObject(object) then
+        return nil
+    end
+
+    if eventNameMatches(object:GetFullName(), EventSettings.IgnoreKeywords) then
         return nil
     end
 
@@ -1857,7 +1965,17 @@ local function scanEventObjects()
 
         local kind = classifyEventObject(object, false)
 
-        if kind then
+        if kind == "Gift"
+            and string.find(string.lower(object.Name), "spawner", 1, true) then
+            -- contenedor de spawns de regalos: se marcan sus hijos
+            for _, child in ipairs(object:GetChildren()) do
+                if child:IsA("Model")
+                    or child:IsA("BasePart")
+                    or child:IsA("Tool") then
+                    add(child, "Gift")
+                end
+            end
+        elseif kind then
             add(object, kind)
         end
     end
@@ -2227,6 +2345,35 @@ local function setExtraKeywords(kind, text)
 end
 --
 
+-- imprime atributos e hijos de un objeto (para buscar el radio real)
+local function describeObject(object)
+    for name, value in pairs(object:GetAttributes()) do
+        print("    attr:", name, value)
+    end
+
+    local shown = 0
+
+    for _, child in ipairs(object:GetChildren()) do
+        shown += 1
+
+        if shown > 20 then
+            print("    ...")
+            break
+        end
+
+        local extra = ""
+
+        if child:IsA("BasePart") then
+            extra = tostring(child.Size)
+        elseif child:IsA("ValueBase") then
+            extra = tostring(child.Value)
+        end
+
+        print("    hijo:", child.Name, child.ClassName, extra)
+    end
+end
+--
+
 -- DEBUG: muestra que coincide, que se descarta y el radio real encontrado
 local function dumpEvents()
     task.spawn(function()
@@ -2249,6 +2396,7 @@ local function dumpEvents()
 
         local playersFolder = Workspace:FindFirstChild("Players")
         local shown = 0
+        local detailed = 0
         local count = 0
 
         for _, object in ipairs(Workspace:GetDescendants()) do
@@ -2296,6 +2444,14 @@ local function dumpEvents()
                     if shown <= 200 then
                         print(kind, tag, object.ClassName,
                             object:GetFullName() .. (extra or ""))
+
+                        if tag == "OK"
+                            and detailed < 5
+                            and (kind == "Plant"
+                                or string.find(string.lower(object.Name), "spawner", 1, true)) then
+                            detailed += 1
+                            pcall(describeObject, object)
+                        end
                     end
                 end
             end
