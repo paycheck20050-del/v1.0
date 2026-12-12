@@ -1,4 +1,4 @@
--- BODY LOCK: parte 1 de 11 (pegar y ejecutar en orden)
+-- BODY LOCK V1.0: parte 1 de 13 (pegar y ejecutar en orden)
 writefile("BodyLock.lua", [==[
 --==================================================
 -- BODY LOCK + AIMLOCK + ESP (CHANCE) V1.0
@@ -318,6 +318,10 @@ local function lockStep()
     if not root or not humanoid or humanoid.Health <= 0 then
         return
     end
+]==])
+print("Parte 1 de 13 guardada")
+-- BODY LOCK V1.0: parte 2 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
     if not isChance(character) then
         humanoid.AutoRotate = true
@@ -337,10 +341,6 @@ local function lockStep()
     if snap then
         predicted = killerRoot.Position
     end
-]==])
-print("Parte 1 de 11 guardada")
--- BODY LOCK: parte 2 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
     local flatTarget = Vector3.new(
         predicted.X,
@@ -642,6 +642,10 @@ local ESPSettings = {
     KillerColor = Config.ESPKillerColor,
     SurvivorColor = Config.ESPSurvivorColor,
 }
+]==])
+print("Parte 2 de 13 guardada")
+-- BODY LOCK V1.0: parte 3 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 local RoleKeys = {
     "Character", "CharacterName", "Role",
@@ -678,10 +682,6 @@ local function getESPInfo(model)
         role = readRoleValue(player)
     end
 
-]==])
-print("Parte 2 de 11 guardada")
--- BODY LOCK: parte 3 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
     if not role
         and player
         and model.Name ~= player.Name
@@ -961,6 +961,10 @@ local function getGeneratorProgress(model)
             elseif d.Name == "BarUI" and d:IsA("SurfaceGui") then
                 -- barra del juego: el ancho (Scale) de "Bar" es el progreso
                 local bar = d:FindFirstChild("Bar", true)
+]==])
+print("Parte 3 de 13 guardada")
+-- BODY LOCK V1.0: parte 4 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
                 if bar and bar:IsA("GuiObject") then
                     return math.clamp(
@@ -1019,10 +1023,6 @@ local function findGenerators()
     -- sin carpeta Ingame = lobby, no se muestra nada
     if not ingame then
         return list
-]==])
-print("Parte 3 de 11 guardada")
--- BODY LOCK: parte 4 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
     end
 
     for _, object in ipairs(ingame:GetDescendants()) do
@@ -1283,6 +1283,10 @@ end
 --==================================================
 -- ESP ITEMS (BOTIQUINES / BLOXY COLAS)
 --==================================================
+]==])
+print("Parte 4 de 13 guardada")
+-- BODY LOCK V1.0: parte 5 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 local ItemESPRunning = false
 local ItemObjects = {}
@@ -1360,10 +1364,6 @@ local function isInItemLocations(object, stopAt)
     return false
 end
 --
-]==])
-print("Parte 4 de 11 guardada")
--- BODY LOCK: parte 5 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
 local function findItems()
     local list = {}
@@ -1600,14 +1600,14 @@ local function dumpItems()
     print("Detectados por el ESP:", #findItems())
     print("=======================")
 end
-]==])
-print("Parte 5 de 11 guardada")
--- BODY LOCK: parte 6 de 11 (REEMPLAZA la parte 6 anterior)
-appendfile("BodyLock.lua", [==[
 
 --==================================================
 -- ESP PLANTAS DE AZURE + REGALOS (V3)
 --==================================================
+]==])
+print("Parte 5 de 13 guardada")
+-- BODY LOCK V1.0: parte 6 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 local EventESPRunning = false
 local EventObjects = {}
@@ -1926,6 +1926,10 @@ local function expandEventObject(object, kind, any, depth)
             end
         end
     end
+]==])
+print("Parte 6 de 13 guardada")
+-- BODY LOCK V1.0: parte 7 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
     -- 1) sub-modelos que coinciden: cada uno es una planta
     if #subModels > 0 then
@@ -2206,9 +2210,6 @@ local function scanEventObjects(any)
 
     return unique
 end
-]==])
-print("Parte 6 de 11 guardada")-- BODY LOCK: parte 7 de 11 (REEMPLAZA la parte 7 anterior)
-appendfile("BodyLock.lua", [==[
 
 local function getEventHolder()
     if EventHolder and EventHolder.Parent then
@@ -2249,6 +2250,10 @@ end
 
 local function removeEventESP(object)
     local data = EventObjects[object]
+]==])
+print("Parte 7 de 13 guardada")
+-- BODY LOCK V1.0: parte 8 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
     if data then
         pcall(function() data.Highlight:Destroy() end)
@@ -2564,6 +2569,10 @@ local function refreshEventESP()
             pcall(applyEventESP)
             task.wait(EventSettings.UpdateRate)
         end
+]==])
+print("Parte 8 de 13 guardada")
+-- BODY LOCK V1.0: parte 9 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
         stopEventListener()
         EventESPRunning = false
@@ -2881,6 +2890,10 @@ local function dumpEvents()
     end)
 end
 --
+]==])
+print("Parte 9 de 13 guardada")
+-- BODY LOCK V1.0: parte 10 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 -- MEDIR: parate donde empieza el efecto y mide hasta la planta mas cercana
 local function measurePlantRange()
@@ -2900,34 +2913,29 @@ local function measurePlantRange()
 
             if root then
                 local distance = (flatVector(root.Position)
-                        - flatVector(myRoot.Position)).Magnitude
-
-                print("Planta:", item.Object:GetFullName(),
-                    math.floor(distance * 10 + 0.5) / 10, "studs")
+                    - flatVector(myRoot.Position)).Magnitude
 
                 if not bestDistance or distance < bestDistance then
+                    best = item
                     bestDistance = distance
-                    best = item.Object
                 end
             end
         end
     end
 
-    if not bestDistance then
-        NotifyFn("No hay plantas detectadas. Activa 'Rango plantas' primero.")
+    if not best then
+        NotifyFn("No hay plantas de Azure detectadas.")
         return nil
     end
 
     bestDistance = math.floor(bestDistance * 10 + 0.5) / 10
 
-    print("MEDIDA planta mas cercana:", best:GetFullName(), bestDistance, "studs")
-    NotifyFn("Distancia a la planta mas cercana: " .. bestDistance .. " studs")
+    print("Distancia medida a la planta:", best.Object.Name, bestDistance)
+    NotifyFn("Radio medido: " .. bestDistance .. " studs.")
 
     return bestDistance
 end
-]==])
-print("Parte 7 de 11 guardada")-- BODY LOCK: parte 8 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+
 
 --==================================================
 -- ESTAMINA (MODULO SPRINTING DEL JUEGO)
@@ -3004,10 +3012,6 @@ local function staminaStep()
     end
 
     if StaminaSettings.Custom then
-]==])
-print("Parte 8 de 11 guardada")
--- BODY LOCK: parte 9 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
         module.MaxStamina = StaminaSettings.Max
         module.StaminaLoss = StaminaSettings.Loss
         module.StaminaGain = StaminaSettings.Gain
@@ -3207,6 +3211,10 @@ local function getNotifyHolder()
     layout.Parent = holder
 
     NotifyHolder = holder
+]==])
+print("Parte 10 de 13 guardada")
+-- BODY LOCK V1.0: parte 11 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
     return holder
 end
@@ -3345,10 +3353,6 @@ NotifyFn = function(text, title)
         end
     end
 
-]==])
-print("Parte 9 de 11 guardada")
--- BODY LOCK: parte 10 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
     Library:Notify({
         Title = title,
         Description = text,
@@ -3530,6 +3534,10 @@ ESPMain:AddButton({
 
     Func = function()
         dumpGenerators()
+]==])
+print("Parte 11 de 13 guardada")
+-- BODY LOCK V1.0: parte 12 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
         NotifyFn("Generadores enviados a la consola.")
     end,
@@ -3778,10 +3786,6 @@ pcall(function()
     })
 end)
 
-]==])
-print("Parte 10 de 11 guardada")
--- BODY LOCK: parte 11 de 11 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 pcall(function()
     ESPStyle:AddLabel("Generador 50%"):AddColorPicker("ESPGenMidColor", {
         Default = GenSettings.MidColor,
@@ -3851,6 +3855,10 @@ end)
 --==================================================
 -- PESTANA ESTAMINA
 --==================================================
+]==])
+print("Parte 12 de 13 guardada")
+-- BODY LOCK V1.0: parte 13 de 13 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 -- toma los valores originales del juego como punto de partida
 if getSprintModule() and SprintOriginals then
@@ -4118,6 +4126,7 @@ print("BODY LOCK V1.0 cargado.")
 
 NotifyFn("V1.0 cargado correctamente.")
 ]==])
+print("Parte 13 de 13 guardada")
 
 local fn, err = loadstring(readfile("BodyLock.lua"))
 if fn then
