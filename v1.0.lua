@@ -1362,7 +1362,7 @@ end
 --
 ]==])
 print("Parte 4 de 11 guardada")
--- BODY LOCK: parte 5 de 9 (pegar y ejecutar en orden)
+-- BODY LOCK: parte 5 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local function findItems()
@@ -1600,114 +1600,13 @@ local function dumpItems()
     print("Detectados por el ESP:", #findItems())
     print("=======================")
 end
-
---==================================================
--- ESP PLANTAS DE AZURE + REGALOS (NAVIDAD)
---==================================================
-
-local EventESPRunning = false
-local EventObjects = {}
-local EventHolder = nil
-
-local EventSettings = {
-    Plants = false,
-    Gifts = false,
-
-    -- radio del circulo de las plantas, en studs
-    PlantRadius = 25,
-    RingThickness = 0.6,
-
-    ShowDistance = true,
-    Highlight = true,
-    TextSize = 12,
-    ScanRate = 2,
-
-    PlantColor = Color3.fromRGB(180, 80, 255),
-    GiftColor = Color3.fromRGB(255, 215, 60),
-
-    -- palabras que se buscan en el nombre de los objetos
-    PlantKeywords = {"seeker", "bulb", "stigmat", "bloom", "plant"},
-    GiftKeywords = {"gift", "present", "regalo"},
-}
-
-local EventLabels = {
-    Plant = "Planta de Azure",
-    Gift = "Regalo",
-}
-
-local function eventNameMatches(name, keywords)
-    name = string.lower(name)
-
-    for _, keyword in ipairs(keywords) do
-        if string.find(name, keyword, 1, true) then
-            return true
-        end
-    end
-
-    return false
-end
---
-
--- devuelve "Plant", "Gift" o nil
-local function getEventKind(object)
-    if not (object:IsA("Model")
-        or object:IsA("BasePart")
-        or object:IsA("Tool")) then
-        return nil
-    end
-
-    if EventSettings.Plants
-        and eventNameMatches(object.Name, EventSettings.PlantKeywords) then
-        return "Plant"
-    end
-
-    if EventSettings.Gifts
-        and eventNameMatches(object.Name, EventSettings.GiftKeywords) then
-        return "Gift"
-    end
-
-    return nil
-end
---
-
-local function hasEventAncestor(object)
-    local parent = object.Parent
-
-    while parent and parent ~= Workspace do
-        if getEventKind(parent) then
-            return true
-        end
-
-        parent = parent.Parent
-    end
-
-    return false
-end
---
-
--- busca en todo el Workspace (menos los jugadores y la camara)
-local function findEventObjects()
-    local list = {}
-    local playersFolder = Workspace:FindFirstChild("Players")
-
-    for _, child in ipairs(Workspace:GetChildren()) do
-        if child ~= playersFolder
-            and child ~= Workspace.CurrentCamera
-            and child ~= LocalPlayer.Character
-            and not child:IsA("Terrain") then
-            local candidates = child:GetDescendants()
-            candidates[#candidates + 1] = child
-
-            for _, object in ipairs(candidates) do
-                local kind = getEventKind(object)
-
 ]==])
-print("Parte 5 de 9 guardada")
--- BODY LOCK: parte 6 de 11 (pegar y ejecutar en orden)
+print("Parte 5 de 11 guardada")
+-- BODY LOCK: parte 6 de 11 (REEMPLAZA la parte 6 anterior)
 appendfile("BodyLock.lua", [==[
 
 --==================================================
--- ESP PLANTAS DE AZURE + REGALOS (V2)
+-- ESP PLANTAS DE AZURE + REGALOS (V3)
 --==================================================
 
 local EventESPRunning = false
@@ -1715,12 +1614,34 @@ local EventObjects = {}
 local EventHolder = nil
 local EventCache = {}
 local EventForceScan = false
+local EventScanning = false
+local EventPending = 0
+local EventLastPending = 0
+local EventListener = nil
+local EventLastIngame = nil
 
-local BasePlantKeywords = {"groundbulb", "seeker", "stigmatize", "bulb"}
--- se ignoran los objetos cuya ruta contenga estas palabras (decoracion del mapa)
-local BaseIgnoreKeywords = {"assortment", "mapbuild", "projectile", "template"}
+-- SOLO plantas de Azure: Seeker Bulb y Stigmatize
+local BasePlantKeywords = {"seeker", "bulb", "stigmat"}
 local BaseGiftKeywords = {"gift", "present", "regalo"}
-local RangeKeywords = {"range", "radius", "aura", "zone", "area", "detect"}
+
+-- nombres que NO son plantas de Azure (ej: LightBulb)
+local PlantExclude = {"light", "lamp", "neon", "ceiling", "street"}
+
+-- palabras fuertes: se usan para el radio automatico
+local RangeKeywords = {
+    "range", "radius", "aura", "zone", "area",
+    "detect", "hitbox", "trigger", "reach", "distance",
+}
+
+-- palabras amplias: solo para el debug
+local DebugRangeKeywords = {
+    "range", "radius", "aura", "zone", "area", "detect", "hitbox",
+    "trigger", "reach", "distance", "dist", "sense", "hear",
+    "sound", "reveal", "size",
+}
+
+-- para buscar datos de Azure en ReplicatedStorage (debug)
+local AzureWords = {"azure", "seeker", "bulb", "stigmat"}
 
 local EventSettings = {
     Plants = false,
@@ -1736,17 +1657,23 @@ local EventSettings = {
     TextSize = 12,
 
     -- escaneo pesado cada X segundos (mas alto = menos lag)
-    ScanRate = 6,
+    ScanRate = 20,
+    -- minimo entre escaneos disparados por objetos nuevos
+    MinRescan = 8,
     -- refresco liviano de textos y circulos
     UpdateRate = 0.5,
     -- objetos revisados antes de ceder el hilo (evita tirones)
-    ScanChunk = 300,
+    ScanChunk = 250,
+
+    -- partes a menos de X studs se consideran la misma planta
+    ClusterDistance = 8,
+    -- modelo mas ancho que esto = contenedor de varias plantas
+    ContainerSize = 25,
 
     PlantColor = Color3.fromRGB(180, 80, 255),
     GiftColor = Color3.fromRGB(255, 215, 60),
 
     PlantKeywords = table.clone(BasePlantKeywords),
-    IgnoreKeywords = table.clone(BaseIgnoreKeywords),
     GiftKeywords = table.clone(BaseGiftKeywords),
 }
 
@@ -1769,6 +1696,22 @@ end
 --
 
 -- "any" = ignora los toggles (para el debug)
+local function nameKind(name, any)
+    if (any or EventSettings.Plants)
+        and eventNameMatches(name, EventSettings.PlantKeywords)
+        and not eventNameMatches(name, PlantExclude) then
+        return "Plant"
+    end
+
+    if (any or EventSettings.Gifts)
+        and eventNameMatches(name, EventSettings.GiftKeywords) then
+        return "Gift"
+    end
+
+    return nil
+end
+--
+
 local function getEventKind(object, any)
     if not (object:IsA("Model")
         or object:IsA("BasePart")
@@ -1776,17 +1719,7 @@ local function getEventKind(object, any)
         return nil
     end
 
-    if (any or EventSettings.Plants)
-        and eventNameMatches(object.Name, EventSettings.PlantKeywords) then
-        return "Plant"
-    end
-
-    if (any or EventSettings.Gifts)
-        and eventNameMatches(object.Name, EventSettings.GiftKeywords) then
-        return "Gift"
-    end
-
-    return nil
+    return nameKind(object.Name, any)
 end
 --
 
@@ -1808,24 +1741,11 @@ local function isIgnoredEventObject(object)
 end
 --
 
--- si un Model contiene otros Models que tambien coinciden, el contenedor
--- se ignora y se usan los hijos (asi salen las 3 plantas y no solo 1)
-local function hasMatchingDescendantModel(object, kind, any)
-    for _, d in ipairs(object:GetDescendants()) do
-        if d:IsA("Model") and getEventKind(d, any) == kind then
-            return true
-        end
-    end
-
-    return false
-end
---
-
-local function hasMatchingModelAncestor(object, kind, any)
+local function hasMatchingAncestor(object, kind, any)
     local parent = object.Parent
 
     while parent and parent ~= Workspace do
-        if parent:IsA("Model") and getEventKind(parent, any) == kind then
+        if getEventKind(parent, any) == kind then
             return true
         end
 
@@ -1836,6 +1756,7 @@ local function hasMatchingModelAncestor(object, kind, any)
 end
 --
 
+-- solo se aceptan los objetos "de mas arriba"; luego se expanden
 local function classifyEventObject(object, any)
     local kind = getEventKind(object, any)
 
@@ -1843,15 +1764,7 @@ local function classifyEventObject(object, any)
         return nil
     end
 
-    if eventNameMatches(object:GetFullName(), EventSettings.IgnoreKeywords) then
-        return nil
-    end
-
-    if object:IsA("BasePart") then
-        if hasMatchingModelAncestor(object, kind, any) then
-            return nil
-        end
-    elseif hasMatchingDescendantModel(object, kind, any) then
+    if hasMatchingAncestor(object, kind, any) then
         return nil
     end
 
@@ -1860,10 +1773,21 @@ end
 --
 
 -- regalos de partida: muchos se recogen con ProximityPrompt
+-- revisa el texto del prompt y el nombre de sus padres cercanos
 local function promptMatches(prompt, keywords)
-    local text = prompt.ActionText .. " " .. prompt.ObjectText .. " "
-        .. prompt.Name .. " "
-        .. (prompt.Parent and prompt.Parent.Name or "")
+    local text = prompt.ActionText .. " " .. prompt.ObjectText
+        .. " " .. prompt.Name
+
+    local parent = prompt.Parent
+
+    for _ = 1, 4 do
+        if not parent or parent == Workspace then
+            break
+        end
+
+        text = text .. " " .. parent.Name
+        parent = parent.Parent
+    end
 
     return eventNameMatches(text, keywords)
 end
@@ -1907,21 +1831,240 @@ local function getEventRoot(object)
 end
 --
 
--- radio real: atributo, valor o parte llamada range/radius/aura/zone...
-local function getRealRadius(object, root)
-    for _, inst in ipairs({object, root}) do
-        for name, value in pairs(inst:GetAttributes()) do
-            if type(value) == "number"
-                and eventNameMatches(name, RangeKeywords) then
-                return value, "atributo " .. name
+-- agrupa partes cercanas entre si (una planta = un grupo)
+local function clusterParts(parts, distance)
+    local clusters = {}
+
+    for _, part in ipairs(parts) do
+        local pos = part.Position
+        local joined = nil
+        local i = 1
+
+        while i <= #clusters do
+            local near = false
+
+            for _, other in ipairs(clusters[i]) do
+                if (other.Position - pos).Magnitude <= distance then
+                    near = true
+                    break
+                end
+            end
+
+            if near then
+                if joined then
+                    for _, p in ipairs(clusters[i]) do
+                        joined[#joined + 1] = p
+                    end
+
+                    table.remove(clusters, i)
+                else
+                    joined = clusters[i]
+                    joined[#joined + 1] = part
+                    i += 1
+                end
+            else
+                i += 1
+            end
+        end
+
+        if not joined then
+            clusters[#clusters + 1] = {part}
+        end
+    end
+
+    return clusters
+end
+--
+
+local function clusterCenterPart(cluster)
+    local sum = Vector3.zero
+
+    for _, p in ipairs(cluster) do
+        sum += p.Position
+    end
+
+    local center = sum / #cluster
+    local best, bestDistance = cluster[1], math.huge
+
+    for _, p in ipairs(cluster) do
+        local d = (p.Position - center).Magnitude
+
+        if d < bestDistance then
+            best = p
+            bestDistance = d
+        end
+    end
+
+    return best
+end
+--
+
+-- un objeto que coincide puede ser UNA planta o un contenedor de varias:
+-- aqui se separan (asi salen las 3 plantas y no solo 1)
+local function expandEventObject(object, kind, any, depth)
+    depth = depth or 0
+
+    if not object:IsA("Model") or depth > 3 then
+        return {object}
+    end
+
+    local descendants = object:GetDescendants()
+
+    if #descendants > 2000 then
+        return {object}
+    end
+
+    local subModels = {}
+    local parts = {}
+
+    for _, d in ipairs(descendants) do
+        if getEventKind(d, any) == kind then
+            if d:IsA("Model") then
+                subModels[#subModels + 1] = d
+            elseif d:IsA("BasePart") then
+                parts[#parts + 1] = d
             end
         end
     end
 
+    -- 1) sub-modelos que coinciden: cada uno es una planta
+    if #subModels > 0 then
+        local result = {}
+
+        for _, model in ipairs(subModels) do
+            local nested = false
+
+            for _, other in ipairs(subModels) do
+                if other ~= model and model:IsDescendantOf(other) then
+                    nested = true
+                    break
+                end
+            end
+
+            if not nested then
+                for _, entry in ipairs(
+                    expandEventObject(model, kind, any, depth + 1)
+                ) do
+                    result[#result + 1] = entry
+                end
+            end
+        end
+
+        if #result > 1 then
+            return result
+        end
+    end
+
+    -- 2) partes con nombre que estan separadas entre si
+    if #parts > 1 then
+        local clusters = clusterParts(parts, EventSettings.ClusterDistance)
+
+        if #clusters > 1 then
+            local result = {}
+
+            for _, cluster in ipairs(clusters) do
+                result[#result + 1] = clusterCenterPart(cluster)
+            end
+
+            return result
+        end
+    end
+
+    -- 3) contenedor muy grande sin hijos con nombre: separa por cercania
+    local ok, _, size = pcall(function()
+        return object:GetBoundingBox()
+    end)
+
+    if ok and size
+        and math.max(size.X, size.Z) > EventSettings.ContainerSize then
+        local all = {}
+
+        for _, d in ipairs(descendants) do
+            if d:IsA("BasePart") then
+                all[#all + 1] = d
+
+                if #all >= 300 then
+                    break
+                end
+            end
+        end
+
+        local clusters = clusterParts(all, EventSettings.ClusterDistance)
+
+        if #clusters > 1 then
+            local result = {}
+
+            for _, cluster in ipairs(clusters) do
+                result[#result + 1] = clusterCenterPart(cluster)
+            end
+
+            return result
+        end
+    end
+
+    return {object}
+end
+--
+
+local function readRadiusFrom(inst)
+    for name, value in pairs(inst:GetAttributes()) do
+        if type(value) == "number"
+            and value >= 3
+            and value <= 300
+            and eventNameMatches(name, RangeKeywords) then
+            return value, "atributo " .. inst.Name .. "." .. name
+        end
+    end
+
+    return nil
+end
+--
+
+-- radio real: atributo, valor o parte llamada range/radius/aura/zone...
+local function getRealRadius(object, root)
+    local chain = {object}
+
+    if root and root ~= object then
+        chain[#chain + 1] = root
+    end
+
+    local parent = object.Parent
+
+    for _ = 1, 2 do
+        if parent and parent ~= Workspace then
+            chain[#chain + 1] = parent
+            parent = parent.Parent
+        end
+    end
+
+    for _, inst in ipairs(chain) do
+        local r, source = readRadiusFrom(inst)
+
+        if r then
+            return r, source
+        end
+    end
+
+    local checked = 0
+
     for _, d in ipairs(object:GetDescendants()) do
+        checked += 1
+
+        if checked > 300 then
+            break
+        end
+
         if (d:IsA("NumberValue") or d:IsA("IntValue"))
+            and d.Value >= 3
+            and d.Value <= 300
             and eventNameMatches(d.Name, RangeKeywords) then
             return d.Value, "valor " .. d.Name
+        end
+
+        local r, source = readRadiusFrom(d)
+
+        if r then
+            return r, source
         end
 
         if d:IsA("BasePart")
@@ -1935,7 +2078,8 @@ end
 --
 
 -- escaneo en trozos: cede el hilo cada ScanChunk objetos para no dar lag
-local function scanEventObjects()
+-- any = true ignora los toggles (para el debug)
+local function scanEventObjects(any)
     local list = {}
     local seen = {}
     local playersFolder = Workspace:FindFirstChild("Players")
@@ -1949,9 +2093,17 @@ local function scanEventObjects()
         end
     end
 
+    local function addExpanded(object, kind)
+        for _, entry in ipairs(expandEventObject(object, kind, any)) do
+            add(entry, kind)
+        end
+    end
+
     local function consider(object)
-        if object:IsA("ProximityPrompt") then
-            if EventSettings.Gifts
+        local className = object.ClassName
+
+        if className == "ProximityPrompt" then
+            if (any or EventSettings.Gifts)
                 and promptMatches(object, EventSettings.GiftKeywords) then
                 local target = getPromptTarget(object)
 
@@ -1963,20 +2115,28 @@ local function scanEventObjects()
             return
         end
 
-        local kind = classifyEventObject(object, false)
+        -- carpeta con nombre de planta/regalo: sus hijos cuentan
+        if className == "Folder" then
+            local folderKind = nameKind(object.Name, any)
 
-        if kind == "Gift"
-            and string.find(string.lower(object.Name), "spawner", 1, true) then
-            -- contenedor de spawns de regalos: se marcan sus hijos
-            for _, child in ipairs(object:GetChildren()) do
-                if child:IsA("Model")
-                    or child:IsA("BasePart")
-                    or child:IsA("Tool") then
-                    add(child, "Gift")
+            if folderKind then
+                for _, child in ipairs(object:GetChildren()) do
+                    if (child:IsA("Model")
+                        or child:IsA("BasePart")
+                        or child:IsA("Tool"))
+                        and not isIgnoredEventObject(child) then
+                        addExpanded(child, folderKind)
+                    end
                 end
             end
-        elseif kind then
-            add(object, kind)
+
+            return
+        end
+
+        local kind = classifyEventObject(object, any)
+
+        if kind then
+            addExpanded(object, kind)
         end
     end
 
@@ -2021,11 +2181,33 @@ local function scanEventObjects()
         end
     end
 
-    return final
+    -- quita duplicados en la misma posicion
+    local unique = {}
+
+    for _, item in ipairs(final) do
+        local root = getEventRoot(item.Object)
+        local duplicate = false
+
+        if root then
+            for _, other in ipairs(unique) do
+                if other.Kind == item.Kind
+                    and (other.Root.Position - root.Position).Magnitude < 2 then
+                    duplicate = true
+                    break
+                end
+            end
+
+            if not duplicate then
+                item.Root = root
+                unique[#unique + 1] = item
+            end
+        end
+    end
+
+    return unique
 end
 ]==])
-print("Parte 6 de 11 guardada")
--- BODY LOCK: parte 7 de 11 (pegar y ejecutar en orden)
+print("Parte 6 de 11 guardada")-- BODY LOCK: parte 7 de 11 (REEMPLAZA la parte 7 anterior)
 appendfile("BodyLock.lua", [==[
 
 local function getEventHolder()
@@ -2175,6 +2357,7 @@ local function ensureEventESP(object, kind)
         Ring = ring,
         Root = root,
         Kind = kind,
+        Name = object.Name,
         RealRadius = realRadius,
         RadiusSource = radiusSource,
     }
@@ -2200,9 +2383,11 @@ local function updateEventESP(object, data, myRoot)
 
     if data.Kind == "Plant" then
         local radius = getRingRadius(data)
-        text = text .. (data.RealRadius and EventSettings.AutoRadius
-            and " (real " or " (manual ")
-            .. math.floor(radius * 10 + 0.5) / 10 .. ")"
+        local mode = (data.RealRadius and EventSettings.AutoRadius)
+            and " (real " or " (manual "
+
+        text = data.Name .. mode
+            .. tostring(math.floor(radius * 10 + 0.5) / 10) .. ")"
     end
 
     if EventSettings.ShowDistance and myRoot then
@@ -2278,6 +2463,58 @@ local function applyEventESP()
 end
 --
 
+-- avisa cuando aparece algo con nombre de planta/regalo (partida, streaming)
+local function startEventListener()
+    if EventListener then
+        return
+    end
+
+    EventListener = Workspace.DescendantAdded:Connect(function(object)
+        local interesting = false
+
+        if object.ClassName == "ProximityPrompt" then
+            interesting = EventSettings.Gifts
+        else
+            interesting = nameKind(object.Name, false) ~= nil
+        end
+
+        if interesting then
+            EventPending += 1
+            EventLastPending = os.clock()
+        end
+    end)
+end
+--
+
+local function stopEventListener()
+    if EventListener then
+        EventListener:Disconnect()
+        EventListener = nil
+    end
+end
+--
+
+-- el escaneo pesado corre en su propio hilo: los textos no se congelan
+local function runEventScan()
+    if EventScanning then
+        return
+    end
+
+    EventScanning = true
+
+    task.spawn(function()
+        local ok, list = pcall(scanEventObjects, false)
+
+        if ok and list
+            and (EventSettings.Plants or EventSettings.Gifts) then
+            EventCache = list
+        end
+
+        EventScanning = false
+    end)
+end
+--
+
 local function refreshEventESP()
     -- al cambiar un toggle se fuerza un escaneo nuevo
     EventForceScan = true
@@ -2297,24 +2534,38 @@ local function refreshEventESP()
     task.spawn(function()
         local lastScan = -math.huge
 
+        startEventListener()
+
         while EventSettings.Plants or EventSettings.Gifts do
-            if EventForceScan
-                or os.clock() - lastScan >= EventSettings.ScanRate then
+            -- cambio lobby <-> partida: rescanea
+            local map = Workspace:FindFirstChild("Map")
+            local ingame = map and map:FindFirstChild("Ingame")
+
+            if ingame ~= EventLastIngame then
+                EventLastIngame = ingame
+                EventPending += 1
+                EventLastPending = os.clock()
+            end
+
+            local now = os.clock()
+            local periodic = now - lastScan >= EventSettings.ScanRate
+            local pending = EventPending > 0
+                and now - EventLastPending >= 1.5
+                and now - lastScan >= EventSettings.MinRescan
+
+            if not EventScanning
+                and (EventForceScan or periodic or pending) then
                 EventForceScan = false
-
-                local ok, list = pcall(scanEventObjects)
-
-                if ok and list then
-                    EventCache = list
-                end
-
-                lastScan = os.clock()
+                EventPending = 0
+                lastScan = now
+                runEventScan()
             end
 
             pcall(applyEventESP)
             task.wait(EventSettings.UpdateRate)
         end
 
+        stopEventListener()
         EventESPRunning = false
         EventCache = {}
         clearEventESP()
@@ -2345,41 +2596,100 @@ local function setExtraKeywords(kind, text)
 end
 --
 
--- imprime atributos e hijos de un objeto (para buscar el radio real)
-local function describeObject(object)
-    for name, value in pairs(object:GetAttributes()) do
-        print("    attr:", name, value)
-    end
-
-    local shown = 0
-
-    for _, child in ipairs(object:GetChildren()) do
-        shown += 1
-
-        if shown > 20 then
-            print("    ...")
-            break
-        end
-
-        local extra = ""
-
-        if child:IsA("BasePart") then
-            extra = tostring(child.Size)
-        elseif child:IsA("ValueBase") then
-            extra = tostring(child.Value)
-        end
-
-        print("    hijo:", child.Name, child.ClassName, extra)
+local function printAttributes(inst, label)
+    for name, value in pairs(inst:GetAttributes()) do
+        print("   attr " .. label .. "." .. name .. " =", value)
     end
 end
 --
 
--- DEBUG: muestra que coincide, que se descarta y el radio real encontrado
+-- muestra todo lo que podria ser el radio real de una planta
+local function describeRadiusCandidates(object, root)
+    printAttributes(object, object.Name)
+
+    if root and root ~= object then
+        printAttributes(root, root.Name)
+    end
+
+    local parent = object.Parent
+
+    if parent and parent ~= Workspace then
+        printAttributes(parent, parent.Name)
+    end
+
+    local printed = 0
+
+    for _, d in ipairs(object:GetDescendants()) do
+        if printed >= 25 then
+            print("   (mas candidatos omitidos)")
+            break
+        end
+
+        for name, value in pairs(d:GetAttributes()) do
+            if type(value) == "number"
+                and eventNameMatches(name, DebugRangeKeywords) then
+                printed += 1
+                print("   attr " .. d.Name .. "." .. name .. " =", value)
+            end
+        end
+
+        if d:IsA("ValueBase") then
+            printed += 1
+            print("   valor:", d.Name, d.ClassName, d.Value)
+        elseif d:IsA("BasePart") then
+            local round = d:IsA("Part")
+                and (d.Shape == Enum.PartType.Ball
+                    or d.Shape == Enum.PartType.Cylinder)
+            local big = math.max(d.Size.X, d.Size.Z) >= 10
+
+            if round or big or eventNameMatches(d.Name, DebugRangeKeywords) then
+                printed += 1
+                print(
+                    "   parte candidata:", d.Name, d.ClassName,
+                    "size", d.Size,
+                    "transp", d.Transparency,
+                    "radio~", math.floor(
+                        math.max(d.Size.X, d.Size.Z) / 2 * 10 + 0.5
+                    ) / 10
+                )
+            end
+        end
+    end
+end
+--
+
+local function dumpNumbers(tbl, path, depth, counter)
+    if depth > 2 or counter.n > 60 then
+        return
+    end
+
+    for key, value in pairs(tbl) do
+        if counter.n > 60 then
+            return
+        end
+
+        if type(value) == "number"
+            and eventNameMatches(tostring(key), DebugRangeKeywords) then
+            counter.n += 1
+            print("   " .. path .. "." .. tostring(key) .. " =", value)
+        elseif type(value) == "table" and depth < 2 then
+            dumpNumbers(value, path .. "." .. tostring(key), depth + 1, counter)
+        end
+    end
+end
+--
+
+-- DEBUG: estado, coincidencias, plantas reales, rango y datos del juego
 local function dumpEvents()
     task.spawn(function()
-        print("===== DEBUG EVENTOS =====")
+        print("===== DEBUG EVENTOS V3 =====")
 
         local map = Workspace:FindFirstChild("Map")
+        local ingame = map and map:FindFirstChild("Ingame")
+
+        print("Estado:", ingame
+            and "PARTIDA (existe Map.Ingame)"
+            or "LOBBY (no hay Map.Ingame)")
 
         if map then
             local names = {}
@@ -2393,10 +2703,13 @@ local function dumpEvents()
 
         print("Palabras planta:", table.concat(EventSettings.PlantKeywords, ", "))
         print("Palabras regalo:", table.concat(EventSettings.GiftKeywords, ", "))
+        print("Excluidas planta:", table.concat(PlantExclude, ", "))
+
+        print("--- COINCIDENCIAS POR NOMBRE ---")
 
         local playersFolder = Workspace:FindFirstChild("Players")
         local shown = 0
-        local detailed = 0
+        local promptsShown = 0
         local count = 0
 
         for _, object in ipairs(Workspace:GetDescendants()) do
@@ -2409,10 +2722,27 @@ local function dumpEvents()
             if not (playersFolder and object:IsDescendantOf(playersFolder)) then
                 local ok, kind, tag, extra = pcall(function()
                     if object:IsA("ProximityPrompt") then
+                        local info = " texto=" .. object.ActionText
+                            .. "/" .. object.ObjectText
+                            .. " padre=" .. (object.Parent and object.Parent.Name or "?")
+
                         if promptMatches(object, EventSettings.GiftKeywords) then
-                            return "Gift", "PROMPT",
-                                " texto=" .. object.ActionText
-                                .. "/" .. object.ObjectText
+                            return "Gift", "PROMPT coincide", info
+                        end
+
+                        if ingame and object:IsDescendantOf(ingame) then
+                            return "Prompt?", "PROMPT sin coincidencia", info
+                        end
+
+                        return nil
+                    end
+
+                    if object.ClassName == "Folder" then
+                        local folderKind = nameKind(object.Name, true)
+
+                        if folderKind then
+                            return folderKind, "CARPETA",
+                                " hijos=" .. #object:GetChildren()
                         end
 
                         return nil
@@ -2424,42 +2754,130 @@ local function dumpEvents()
                         return nil
                     end
 
-                    local accepted = classifyEventObject(object, true)
-                    local info = ""
+                    local result = "OK"
 
-                    if accepted == "Plant" then
-                        local r, src = getRealRadius(object, getEventRoot(object))
-
-                        info = r
-                            and (" radio=" .. r .. " (" .. src .. ")")
-                            or " radio=no encontrado"
+                    if isIgnoredEventObject(object) then
+                        result = "descartado (personaje)"
+                    elseif hasMatchingAncestor(object, raw, true) then
+                        result = "dentro de otro (se usa el de arriba)"
                     end
 
-                    return raw, accepted and "OK" or "descartado", info
+                    return raw, result, ""
                 end)
 
                 if ok and kind then
-                    shown += 1
+                    local skip = false
 
-                    if shown <= 200 then
+                    if tag == "PROMPT sin coincidencia" then
+                        promptsShown += 1
+                        skip = promptsShown > 40
+                    else
+                        shown += 1
+                        skip = shown > 200
+                    end
+
+                    if not skip then
                         print(kind, tag, object.ClassName,
                             object:GetFullName() .. (extra or ""))
+                    end
+                end
+            end
+        end
 
-                        if tag == "OK"
-                            and detailed < 5
-                            and (kind == "Plant"
-                                or string.find(string.lower(object.Name), "spawner", 1, true)) then
-                            detailed += 1
-                            pcall(describeObject, object)
+        print("Coincidencias:", shown, "(max 200) | prompts sin coincidencia:",
+            promptsShown, "(max 40)")
+
+        print("--- ESCANEO REAL (todo activado) ---")
+
+        local okScan, list = pcall(scanEventObjects, true)
+
+        if not okScan or not list then
+            print("Error escaneando:", list)
+        else
+            local character = LocalPlayer.Character
+            local myRoot = character
+                and character:FindFirstChild("HumanoidRootPart")
+
+            local plants, gifts = 0, 0
+
+            for _, item in ipairs(list) do
+                local root = item.Root or getEventRoot(item.Object)
+                local distance = (root and myRoot)
+                    and math.floor((root.Position - myRoot.Position).Magnitude)
+                    or -1
+
+                if item.Kind == "Plant" then
+                    plants += 1
+
+                    local radius, source = getRealRadius(item.Object, root)
+
+                    print("PLANTA #" .. plants, item.Object.ClassName,
+                        item.Object:GetFullName(), "dist=" .. distance)
+                    print("   RANGO REAL:", radius
+                        and (tostring(radius) .. " studs (" .. source .. ")")
+                        or "no encontrado")
+
+                    describeRadiusCandidates(item.Object, root)
+                else
+                    gifts += 1
+
+                    print("REGALO #" .. gifts, item.Object.ClassName,
+                        item.Object:GetFullName(), "dist=" .. distance)
+                end
+            end
+
+            print("PLANTAS detectadas:", plants, "| REGALOS detectados:", gifts)
+        end
+
+        print("--- BUSQUEDA EN ReplicatedStorage (rango del juego) ---")
+
+        local storage = game:GetService("ReplicatedStorage")
+        local found, scanned = 0, 0
+
+        for _, d in ipairs(storage:GetDescendants()) do
+            scanned += 1
+
+            if scanned % 1500 == 0 then
+                task.wait()
+            end
+
+            if found < 30 then
+                local full = d:GetFullName()
+
+                if eventNameMatches(full, AzureWords) then
+                    if d:IsA("ModuleScript") then
+                        found += 1
+                        print("MODULO:", full)
+
+                        local okReq, data = pcall(require, d)
+
+                        if okReq and type(data) == "table" then
+                            dumpNumbers(data, d.Name, 0, {n = 0})
+                        elseif okReq then
+                            print("   (devuelve " .. type(data) .. ")")
+                        else
+                            print("   (no se pudo leer)")
+                        end
+                    elseif d:IsA("NumberValue") or d:IsA("IntValue") then
+                        found += 1
+                        print("VALOR:", full, d.Value)
+                    end
+
+                    for name, value in pairs(d:GetAttributes()) do
+                        if type(value) == "number"
+                            and eventNameMatches(name, DebugRangeKeywords) then
+                            found += 1
+                            print("ATTR:", full, name, value)
                         end
                     end
                 end
             end
         end
 
-        print("Total coincidencias:", shown, "(maximo 200 en pantalla)")
-        print("Detectadas por el ESP ahora:", #EventCache)
-        print("=========================")
+        print("Datos de Azure encontrados en ReplicatedStorage:", found)
+        print("TIP: para confirmar el rango, parate donde empieza el efecto")
+        print("y usa 'Medir distancia a planta'.")
+        print("============================")
     end)
 end
 --
@@ -2482,7 +2900,10 @@ local function measurePlantRange()
 
             if root then
                 local distance = (flatVector(root.Position)
-                    - flatVector(myRoot.Position)).Magnitude
+                        - flatVector(myRoot.Position)).Magnitude
+
+                print("Planta:", item.Object:GetFullName(),
+                    math.floor(distance * 10 + 0.5) / 10, "studs")
 
                 if not bestDistance or distance < bestDistance then
                     bestDistance = distance
@@ -2505,8 +2926,7 @@ local function measurePlantRange()
     return bestDistance
 end
 ]==])
-print("Parte 7 de 11 guardada")
--- BODY LOCK: parte 8 de 11 (pegar y ejecutar en orden)
+print("Parte 7 de 11 guardada")-- BODY LOCK: parte 8 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 --==================================================
