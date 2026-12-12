@@ -1,4 +1,4 @@
--- BODY LOCK V1.0: parte 1 de 13 (pegar y ejecutar en orden)
+-- BODY LOCK V1.0: parte 1 de 14 (pegar y ejecutar en orden)
 writefile("BodyLock.lua", [==[
 --==================================================
 -- BODY LOCK + AIMLOCK + ESP (CHANCE) V1.0
@@ -319,8 +319,8 @@ local function lockStep()
         return
     end
 ]==])
-print("Parte 1 de 13 guardada")
--- BODY LOCK V1.0: parte 2 de 13 (pegar y ejecutar en orden)
+print("Parte 1 de 14 guardada")
+-- BODY LOCK V1.0: parte 2 de 14 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
     if not isChance(character) then
@@ -643,8 +643,8 @@ local ESPSettings = {
     SurvivorColor = Config.ESPSurvivorColor,
 }
 ]==])
-print("Parte 2 de 13 guardada")
--- BODY LOCK V1.0: parte 3 de 13 (pegar y ejecutar en orden)
+print("Parte 2 de 14 guardada")
+-- BODY LOCK V1.0: parte 3 de 14 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local RoleKeys = {
@@ -962,8 +962,8 @@ local function getGeneratorProgress(model)
                 -- barra del juego: el ancho (Scale) de "Bar" es el progreso
                 local bar = d:FindFirstChild("Bar", true)
 ]==])
-print("Parte 3 de 13 guardada")
--- BODY LOCK V1.0: parte 4 de 13 (pegar y ejecutar en orden)
+print("Parte 3 de 14 guardada")
+-- BODY LOCK V1.0: parte 4 de 14 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
                 if bar and bar:IsA("GuiObject") then
@@ -1284,8 +1284,8 @@ end
 -- ESP ITEMS (BOTIQUINES / BLOXY COLAS)
 --==================================================
 ]==])
-print("Parte 4 de 13 guardada")
--- BODY LOCK V1.0: parte 5 de 13 (pegar y ejecutar en orden)
+print("Parte 4 de 14 guardada")
+-- BODY LOCK V1.0: parte 5 de 14 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local ItemESPRunning = false
@@ -1605,8 +1605,8 @@ end
 -- ESP PLANTAS DE AZURE + REGALOS (V3)
 --==================================================
 ]==])
-print("Parte 5 de 13 guardada")
--- BODY LOCK V1.0: parte 6 de 13 (pegar y ejecutar en orden)
+print("Parte 5 de 14 guardada")
+-- BODY LOCK V1.0: parte 6 de 14 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local EventESPRunning = false
@@ -1618,6 +1618,8 @@ local EventScanning = false
 local EventPending = 0
 local EventLastPending = 0
 local EventListener = nil
+local EventRemoveListener = nil
+local EventQueue = {}
 local EventLastIngame = nil
 
 -- SOLO plantas de Azure: Seeker Bulb y Stigmatize
@@ -1657,11 +1659,13 @@ local EventSettings = {
     TextSize = 12,
 
     -- escaneo pesado cada X segundos (mas alto = menos lag)
-    ScanRate = 20,
+    ScanRate = 30,
     -- minimo entre escaneos disparados por objetos nuevos
     MinRescan = 8,
     -- refresco liviano de textos y circulos
-    UpdateRate = 0.5,
+    UpdateRate = 0.15,
+    -- filtro estricto: la planta debe tener prompt/hitbox/atributos
+    StrictPlants = false,
     -- objetos revisados antes de ceder el hilo (evita tirones)
     ScanChunk = 250,
 
@@ -1916,6 +1920,10 @@ local function expandEventObject(object, kind, any, depth)
 
     local subModels = {}
     local parts = {}
+]==])
+print("Parte 6 de 14 guardada")
+-- BODY LOCK V1.0: parte 7 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
     for _, d in ipairs(descendants) do
         if getEventKind(d, any) == kind then
@@ -1926,10 +1934,6 @@ local function expandEventObject(object, kind, any, depth)
             end
         end
     end
-]==])
-print("Parte 6 de 13 guardada")
--- BODY LOCK V1.0: parte 7 de 13 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
     -- 1) sub-modelos que coinciden: cada uno es una planta
     if #subModels > 0 then
@@ -2081,9 +2085,43 @@ local function getRealRadius(object, root)
 end
 --
 
+-- una planta real tiene logica: atributos, prompt, hitbox o sensor
+local ComponentNames = {"hitbox", "sensor", "root", "range"}
+
+local function hasPlantComponents(object)
+    if next(object:GetAttributes()) ~= nil then
+        return true
+    end
+
+    local checked = 0
+
+    for _, d in ipairs(object:GetDescendants()) do
+        checked += 1
+
+        if checked > 200 then
+            break
+        end
+
+        local className = d.ClassName
+
+        if className == "ProximityPrompt"
+            or className == "TouchTransmitter" then
+            return true
+        end
+
+        if d:IsA("BasePart")
+            and eventNameMatches(d.Name, ComponentNames) then
+            return true
+        end
+    end
+
+    return false
+end
+--
+
 -- escaneo en trozos: cede el hilo cada ScanChunk objetos para no dar lag
 -- any = true ignora los toggles (para el debug)
-local function scanEventObjects(any)
+local function scanEventObjects(any, target)
     local list = {}
     local seen = {}
     local playersFolder = Workspace:FindFirstChild("Players")
@@ -2144,23 +2182,23 @@ local function scanEventObjects(any)
         end
     end
 
-    for _, child in ipairs(Workspace:GetChildren()) do
-        if child ~= playersFolder
-            and child ~= camera
-            and child ~= LocalPlayer.Character
-            and not child:IsA("Terrain") then
-            pcall(consider, child)
+    -- SOLO partida: Workspace.Map.Ingame (o el objeto nuevo indicado)
+    local mapFolder = Workspace:FindFirstChild("Map")
+    local ingame = mapFolder and mapFolder:FindFirstChild("Ingame")
+    local base = target or ingame
 
-            for _, object in ipairs(child:GetDescendants()) do
-                count += 1
+    if base then
+        pcall(consider, base)
 
-                if count % EventSettings.ScanChunk == 0 then
-                    task.wait()
-                end
+        for _, object in ipairs(base:GetDescendants()) do
+            count += 1
 
-                if object.Parent then
-                    pcall(consider, object)
-                end
+            if count % EventSettings.ScanChunk == 0 then
+                task.wait()
+            end
+
+            if object.Parent then
+                pcall(consider, object)
             end
         end
     end
@@ -2199,6 +2237,18 @@ local function scanEventObjects(any)
                     duplicate = true
                     break
                 end
+            end
+]==])
+print("Parte 7 de 14 guardada")
+-- BODY LOCK V1.0: parte 8 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
+
+            if not duplicate
+                and item.Kind == "Plant"
+                and EventSettings.StrictPlants
+                and not any
+                and not hasPlantComponents(item.Object) then
+                duplicate = true
             end
 
             if not duplicate then
@@ -2250,10 +2300,6 @@ end
 
 local function removeEventESP(object)
     local data = EventObjects[object]
-]==])
-print("Parte 7 de 13 guardada")
--- BODY LOCK V1.0: parte 8 de 13 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
     if data then
         pcall(function() data.Highlight:Destroy() end)
@@ -2468,7 +2514,61 @@ local function applyEventESP()
 end
 --
 
--- avisa cuando aparece algo con nombre de planta/regalo (partida, streaming)
+-- agrega al cache solo lo nuevo (sin repetir)
+local function mergeEventResults(list)
+    for _, item in ipairs(list) do
+        local duplicate = false
+
+        for _, other in ipairs(EventCache) do
+            if other.Kind == item.Kind then
+                if other.Object == item.Object
+                    or item.Object:IsDescendantOf(other.Object)
+                    or (other.Root and item.Root
+                        and other.Root.Parent
+                        and (other.Root.Position - item.Root.Position).Magnitude < 2) then
+                    duplicate = true
+                    break
+                end
+            end
+        end
+
+        if not duplicate then
+            EventCache[#EventCache + 1] = item
+        end
+    end
+end
+--
+
+-- procesa solo los objetos nuevos que aparecieron (sin escanear todo)
+local function processEventQueue()
+    if #EventQueue == 0 or os.clock() - EventLastPending < 0.3 then
+        return
+    end
+
+    local queue = EventQueue
+    EventQueue = {}
+
+    local seen = {}
+
+    for _, object in ipairs(queue) do
+        if object.Parent and not seen[object] then
+            seen[object] = true
+
+            local ok, list = pcall(scanEventObjects, false, object)
+]==])
+print("Parte 8 de 14 guardada")
+-- BODY LOCK V1.0: parte 9 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
+
+            if ok and list then
+                mergeEventResults(list)
+            end
+        end
+    end
+end
+--
+
+-- eventos: aparece = se evalua al instante | desaparece = se borra al instante
 local function startEventListener()
     if EventListener then
         return
@@ -2483,9 +2583,27 @@ local function startEventListener()
             interesting = nameKind(object.Name, false) ~= nil
         end
 
-        if interesting then
-            EventPending += 1
+        if interesting
+            and EventLastIngame
+            and object:IsDescendantOf(EventLastIngame) then
+            EventQueue[#EventQueue + 1] = object
             EventLastPending = os.clock()
+        end
+    end)
+
+    EventRemoveListener = Workspace.DescendantRemoving:Connect(function(object)
+        for i = #EventCache, 1, -1 do
+            local cached = EventCache[i].Object
+
+            if cached == object or cached:IsDescendantOf(object) then
+                table.remove(EventCache, i)
+            end
+        end
+
+        for tracked in pairs(EventObjects) do
+            if tracked == object or tracked:IsDescendantOf(object) then
+                removeEventESP(tracked)
+            end
         end
     end)
 end
@@ -2496,10 +2614,17 @@ local function stopEventListener()
         EventListener:Disconnect()
         EventListener = nil
     end
+
+    if EventRemoveListener then
+        EventRemoveListener:Disconnect()
+        EventRemoveListener = nil
+    end
+
+    EventQueue = {}
 end
 --
 
--- el escaneo pesado corre en su propio hilo: los textos no se congelan
+-- escaneo completo (inicio de ronda y respaldo): en su propio hilo
 local function runEventScan()
     if EventScanning then
         return
@@ -2542,37 +2667,39 @@ local function refreshEventESP()
         startEventListener()
 
         while EventSettings.Plants or EventSettings.Gifts do
-            -- cambio lobby <-> partida: rescanea
             local map = Workspace:FindFirstChild("Map")
             local ingame = map and map:FindFirstChild("Ingame")
 
+            -- cambio lobby <-> partida
             if ingame ~= EventLastIngame then
                 EventLastIngame = ingame
-                EventPending += 1
-                EventLastPending = os.clock()
+                EventForceScan = true
+                EventQueue = {}
+
+                if not ingame then
+                    EventCache = {}
+                    clearEventESP()
+                end
             end
 
-            local now = os.clock()
-            local periodic = now - lastScan >= EventSettings.ScanRate
-            local pending = EventPending > 0
-                and now - EventLastPending >= 1.5
-                and now - lastScan >= EventSettings.MinRescan
+            -- en el lobby no se hace nada
+            if ingame then
+                local now = os.clock()
 
-            if not EventScanning
-                and (EventForceScan or periodic or pending) then
-                EventForceScan = false
-                EventPending = 0
-                lastScan = now
-                runEventScan()
+                if not EventScanning
+                    and (EventForceScan
+                        or now - lastScan >= EventSettings.ScanRate) then
+                    EventForceScan = false
+                    lastScan = now
+                    runEventScan()
+                end
+
+                pcall(processEventQueue)
+                pcall(applyEventESP)
             end
 
-            pcall(applyEventESP)
             task.wait(EventSettings.UpdateRate)
         end
-]==])
-print("Parte 8 de 13 guardada")
--- BODY LOCK V1.0: parte 9 de 13 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
         stopEventListener()
         EventESPRunning = false
@@ -2748,6 +2875,10 @@ local function dumpEvents()
 
                     if object.ClassName == "Folder" then
                         local folderKind = nameKind(object.Name, true)
+]==])
+print("Parte 9 de 14 guardada")
+-- BODY LOCK V1.0: parte 10 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
                         if folderKind then
                             return folderKind, "CARPETA",
@@ -2890,10 +3021,6 @@ local function dumpEvents()
     end)
 end
 --
-]==])
-print("Parte 9 de 13 guardada")
--- BODY LOCK V1.0: parte 10 de 13 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
 -- MEDIR: parate donde empieza el efecto y mide hasta la planta mas cercana
 local function measurePlantRange()
@@ -3072,6 +3199,10 @@ local function setInfiniteStamina(value)
     if not value then
         restoreSprintValues({"StaminaLossDisabled"})
     end
+]==])
+print("Parte 10 de 14 guardada")
+-- BODY LOCK V1.0: parte 11 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
     refreshStamina()
 end
@@ -3211,10 +3342,6 @@ local function getNotifyHolder()
     layout.Parent = holder
 
     NotifyHolder = holder
-]==])
-print("Parte 10 de 13 guardada")
--- BODY LOCK V1.0: parte 11 de 13 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
     return holder
 end
@@ -3392,6 +3519,10 @@ MainGroup:AddToggle("AimLock", {
         setAimLock(Value)
     end,
 })
+]==])
+print("Parte 11 de 14 guardada")
+-- BODY LOCK V1.0: parte 12 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 MainGroup:AddToggle("AutoOneShot", {
     Text = "Auto Body Lock (One Shot)",
@@ -3534,10 +3665,6 @@ ESPMain:AddButton({
 
     Func = function()
         dumpGenerators()
-]==])
-print("Parte 11 de 13 guardada")
--- BODY LOCK V1.0: parte 12 de 13 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
         NotifyFn("Generadores enviados a la consola.")
     end,
@@ -3585,7 +3712,7 @@ ESPMain:AddButton({
 
 ESPMain:AddToggle("ESPPlants", {
     Text = "Rango plantas de Azure",
-    Tooltip = "Circulo en el suelo. Detecta las plantas del lobby y de la partida.",
+    Tooltip = "Circulo en el suelo. Solo en partida (Map.Ingame).",
     Default = false,
 
     Callback = function(Value)
@@ -3596,7 +3723,7 @@ ESPMain:AddToggle("ESPPlants", {
 
 ESPMain:AddToggle("ESPGifts", {
     Text = "Mostrar Regalos",
-    Tooltip = "Regalos del lobby y de la partida (por nombre o por ProximityPrompt).",
+    Tooltip = "Regalos en partida (por nombre o por ProximityPrompt).",
     Default = false,
 
     Callback = function(Value)
@@ -3615,6 +3742,17 @@ ESPMain:AddToggle("EventAutoRadius", {
     end,
 })
 
+ESPMain:AddToggle("EventStrictPlants", {
+    Text = "Filtro estricto de plantas",
+    Tooltip = "Solo plantas con prompt, hitbox, sensor o atributos. Si no sale ninguna, apagalo.",
+    Default = false,
+
+    Callback = function(Value)
+        EventSettings.StrictPlants = Value
+        EventForceScan = true
+    end,
+})
+
 ESPMain:AddSlider("EventPlantRadius", {
     Text = "Radio manual plantas (studs)",
     Default = EventSettings.PlantRadius,
@@ -3629,7 +3767,7 @@ ESPMain:AddSlider("EventPlantRadius", {
 
 ESPMain:AddSlider("EventScanRate", {
     Text = "Intervalo de escaneo (s)",
-    Tooltip = "Mas alto = menos lag. 6 es un buen punto de partida.",
+    Tooltip = "Escaneo de respaldo. Las plantas nuevas se detectan al instante por evento.",
     Default = EventSettings.ScanRate,
     Min = 2,
     Max = 30,
@@ -3703,6 +3841,10 @@ ESPInfo:AddToggle("ESPShowRole", {
         ESPSettings.ShowRole = Value
     end,
 })
+]==])
+print("Parte 12 de 14 guardada")
+-- BODY LOCK V1.0: parte 13 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 ESPInfo:AddToggle("ESPShowName", {
     Text = "Nombre de usuario",
@@ -3855,10 +3997,6 @@ end)
 --==================================================
 -- PESTANA ESTAMINA
 --==================================================
-]==])
-print("Parte 12 de 13 guardada")
--- BODY LOCK V1.0: parte 13 de 13 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
 -- toma los valores originales del juego como punto de partida
 if getSprintModule() and SprintOriginals then
@@ -4027,6 +4165,10 @@ NotifyGroup:AddButton({
         NotifyFn("Asi se ve una notificacion.")
     end,
 })
+]==])
+print("Parte 13 de 14 guardada")
+-- BODY LOCK V1.0: parte 14 de 14 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 --==================================================
 -- UI SETTINGS DE OBSIDIAN (menu, tema, configs)
@@ -4126,7 +4268,7 @@ print("BODY LOCK V1.0 cargado.")
 
 NotifyFn("V1.0 cargado correctamente.")
 ]==])
-print("Parte 13 de 13 guardada")
+print("Parte 14 de 14 guardada")
 
 local fn, err = loadstring(readfile("BodyLock.lua"))
 if fn then
