@@ -1,0 +1,2625 @@
+--==================================================
+-- BODY LOCK + AIMLOCK + ESP (CHANCE) V0.9
+-- Gira el cuerpo hacia el killer mas cercano en tiempo real
+--==================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local LocalPlayer = Players.LocalPlayer
+
+local Config = {
+    SurvivorName = "Chance",
+
+    -- Body Lock: velocidad de giro (30 a 50 = rapido, 100 = casi instantaneo)
+    BodyLockSpeed = 40,
+
+    -- Body Lock: prediccion en segundos (0.15 = apunta 150 ms adelante)
+    PredictionTime = 0.15,
+
+    -- Body Lock: maximo de studs que puede adelantarse la prediccion
+    MaxLead = 12,
+
+    -- Body Lock: alcance maximo en studs (Chance dispara hasta 100)
+    MaxRange = 100,
+
+    -- Body Lock: cuanto pesa la "intencion" del killer (MoveDirection)
+    -- 0 = solo velocidad real | 1 = solo hacia donde empuja el control
+    IntentWeight = 0.6,
+
+    -- Body Lock: anticipacion de giros usando la aceleracion (0 = apagado)
+    AccelFactor = 1,
+    MaxAccel = 150,
+
+    -- One Shot: segundos finales de la animacion en los que el cuerpo
+    -- se pega al killer REAL al instante (sin prediccion)
+    FinalSnapTime = 0.35,
+
+    -- Aimlock de camara: 1 = instantaneo | menor = mas suave
+    AimSmoothness = 1,
+
+    -- One Shot automatico
+    -- IDs aprendidos o pegados a mano: ["rbxassetid://123"] = true
+    OneShotAnimationIds = {
+        ["rbxassetid://76649505662612"] = true,
+    },
+    OneShotKeywords = {"oneshot", "one shot", "one_shot"},
+    OneShotExtraTime = 0.3,
+
+    -- ESP
+    ESPKillerColor = Color3.fromRGB(255, 60, 60),
+    ESPSurvivorColor = Color3.fromRGB(60, 255, 100),
+    ESPUpdateRate = 0.3,
+}
+
+local BodyLockEnabled = false
+local AimLockEnabled = false
+
+local AutoOneShotEnabled = false
+local AutoLockActive = false
+local AutoLockToken = 0
+local LearningOneShot = false
+local AnimationWatcher = nil
+local SeenTracks = {}
+local ActiveShotTrack = nil
+
+local NotifyFn = function() end
+local LockConnection = nil
+
+--==================================================
+-- DETECCION DE CHANCE
+--==================================================
+
+local function matchesName(value)
+    return type(value) == "string"
+        and string.lower(value) == string.lower(Config.SurvivorName)
+end
+--
+
+local function isChance(character)
+    if not character then
+        return false
+    end
+
+    if matchesName(character.Name) then
+        return true
+    end
+
+    for _, value in pairs(character:GetAttributes()) do
+        if matchesName(value) then
+            return true
+        end
+    end
+
+    for _, value in pairs(LocalPlayer:GetAttributes()) do
+        if matchesName(value) then
+            return true
+        end
+    end
+
+    for _, child in ipairs(character:GetChildren()) do
+        if child:IsA("StringValue") and matchesName(child.Value) then
+            return true
+        end
+    end
+
+    return false
+end
+
+--==================================================
+-- DETECCION DEL KILLER
+--==================================================
+
+local function isInKillersFolder(object)
+    local current = object.Parent
+
+    while current and current ~= Workspace do
+        if string.lower(current.Name) == "killers" then
+            return true
+        end
+
+        current = current.Parent
+    end
+
+    return false
+end
+--
+
+local function getKillerCandidates()
+    local list = {}
+
+    local playersFolder = Workspace:FindFirstChild("Players")
+    local killersFolder = playersFolder
+        and playersFolder:FindFirstChild("Killers")
+
+    if killersFolder then
+        for _, model in ipairs(killersFolder:GetChildren()) do
+            list[#list + 1] = model
+        end
+
+        return list
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        local character = player.Character
+
+        if player ~= LocalPlayer
+            and character
+            and isInKillersFolder(character) then
+            list[#list + 1] = character
+        end
+    end
+
+    return list
+end
+--
+
+local function getNearestKillerRoot(myRoot, maxRange)
+    local nearestRoot = nil
+    local nearestDistance = math.huge
+
+    for _, character in ipairs(getKillerCandidates()) do
+        local root = character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+        if root and (not humanoid or humanoid.Health > 0) then
+            local distance = (root.Position - myRoot.Position).Magnitude
+
+            if distance < nearestDistance
+                and distance <= (maxRange or math.huge) then
+                nearestDistance = distance
+                nearestRoot = root
+            end
+        end
+    end
+
+    return nearestRoot
+end
+
+--==================================================
+-- BODY LOCK
+--==================================================
+
+local TargetTracker = setmetatable({}, {__mode = "k"})
+local LastLockTime = os.clock()
+
+local function flatVector(vector)
+    return Vector3.new(vector.X, 0, vector.Z)
+end
+--
+
+local function getPredictedPosition(targetRoot, myRoot)
+    local now = os.clock()
+    local position = targetRoot.Position
+    local info = TargetTracker[targetRoot]
+
+    if not info then
+        TargetTracker[targetRoot] = {
+            Position = position,
+            Time = now,
+            PosVelocity = Vector3.zero,
+            Velocity = Vector3.zero,
+            Accel = Vector3.zero,
+        }
+
+        return position
+    end
+
+    local delta = now - info.Time
+
+    if delta >= 0.02 then
+        -- velocidad calculada por posicion (respaldo)
+        local moved = position - info.Position
+        local posVelocity = Vector3.zero
+
+        if delta <= 0.5 and moved.Magnitude < 30 then
+            posVelocity = flatVector(moved / delta)
+        end
+
+        info.PosVelocity = info.PosVelocity:Lerp(posVelocity, 0.5)
+
+        -- velocidad real de la fisica
+        local actual = flatVector(targetRoot.AssemblyLinearVelocity)
+
+        if actual.Magnitude < 2 then
+            actual = info.PosVelocity
+        end
+
+        -- intencion: hacia donde empuja el control el killer
+        local velocity = actual
+        local humanoid = targetRoot.Parent
+            and targetRoot.Parent:FindFirstChildOfClass("Humanoid")
+
+        if humanoid then
+            local move = flatVector(humanoid.MoveDirection)
+
+            if move.Magnitude > 0.1 then
+                local speed = math.max(humanoid.WalkSpeed, actual.Magnitude)
+                local intended = move.Unit * speed
+
+                velocity = actual:Lerp(intended, Config.IntentWeight)
+            end
+        end
+
+        -- aceleracion: detecta giros y arranques antes de que se noten
+        local accel = (velocity - info.Velocity) / delta
+
+        if accel.Magnitude > Config.MaxAccel then
+            accel = accel.Unit * Config.MaxAccel
+        end
+
+        info.Accel = info.Accel:Lerp(accel, 0.35)
+        info.Velocity = velocity
+        info.Position = position
+        info.Time = now
+    end
+
+    local velocity = info.Velocity
+    local accel = info.Accel * Config.AccelFactor
+
+    if velocity.Magnitude < 2 and accel.Magnitude < 20 then
+        return position
+    end
+
+    local t = Config.PredictionTime
+    local offset = velocity * t + accel * (0.5 * t * t)
+
+    local distance = (position - myRoot.Position).Magnitude
+    local maxOffset = math.min(Config.MaxLead, distance * 0.5)
+
+    if offset.Magnitude > maxOffset then
+        offset = offset.Unit * maxOffset
+    end
+
+    return position + offset
+end
+--
+
+-- true cuando faltan pocos segundos para que termine la animacion
+-- de disparo (o ya termino): ahi se apunta al killer real, al instante
+local function isFinalSnap()
+    local track = ActiveShotTrack
+
+    if not track or not AutoLockActive then
+        return false
+    end
+
+    local ok, remaining = pcall(function()
+        if not track.IsPlaying then
+            return 0
+        end
+
+        if track.Length <= 0 then
+            return math.huge
+        end
+
+        return (track.Length - track.TimePosition)
+            / math.max(track.Speed, 0.01)
+    end)
+
+    return ok and remaining <= Config.FinalSnapTime
+end
+--
+
+local function lockStep()
+    local now = os.clock()
+    local dt = math.clamp(now - LastLockTime, 0, 0.1)
+    LastLockTime = now
+
+    local character = LocalPlayer.Character
+    local root = character
+        and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character
+        and character:FindFirstChildOfClass("Humanoid")
+
+    if not root or not humanoid or humanoid.Health <= 0 then
+        return
+    end
+
+    if not isChance(character) then
+        humanoid.AutoRotate = true
+        return
+    end
+
+    local killerRoot = getNearestKillerRoot(root, Config.MaxRange)
+
+    if not killerRoot then
+        humanoid.AutoRotate = true
+        return
+    end
+
+    local snap = isFinalSnap()
+    local predicted = getPredictedPosition(killerRoot, root)
+
+    if snap then
+        predicted = killerRoot.Position
+    end
+
+    local flatTarget = Vector3.new(
+        predicted.X,
+        root.Position.Y,
+        predicted.Z
+    )
+
+    if (flatTarget - root.Position).Magnitude < 0.5 then
+        return
+    end
+
+    humanoid.AutoRotate = false
+
+    local goal = CFrame.lookAt(root.Position, flatTarget)
+    local alpha = snap and 1 or (1 - math.exp(-Config.BodyLockSpeed * dt))
+
+    root.CFrame = root.CFrame:Lerp(goal, alpha)
+end
+--
+
+local function stopBodyLock()
+    pcall(function()
+        RunService:UnbindFromRenderStep("BodyLockChance")
+    end)
+
+    if LockConnection then
+        LockConnection:Disconnect()
+        LockConnection = nil
+    end
+
+    local character = LocalPlayer.Character
+    local humanoid = character
+        and character:FindFirstChildOfClass("Humanoid")
+
+    if humanoid then
+        humanoid.AutoRotate = true
+    end
+end
+--
+
+local function startBodyLock()
+    if LockConnection then
+        return
+    end
+
+    pcall(function()
+        RunService:UnbindFromRenderStep("BodyLockChance")
+    end)
+
+    pcall(function()
+        RunService:BindToRenderStep(
+            "BodyLockChance",
+            Enum.RenderPriority.Last.Value + 1,
+            lockStep
+        )
+    end)
+
+    LockConnection = RunService.Stepped:Connect(lockStep)
+end
+--
+
+local function refreshBodyLock()
+    if BodyLockEnabled or AutoLockActive then
+        startBodyLock()
+    else
+        stopBodyLock()
+    end
+end
+--
+
+local function setBodyLock(value)
+    BodyLockEnabled = value
+    refreshBodyLock()
+end
+
+--==================================================
+-- AIMLOCK (CAMARA)
+--==================================================
+
+local function aimStep()
+    local camera = Workspace.CurrentCamera
+    local character = LocalPlayer.Character
+    local root = character
+        and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character
+        and character:FindFirstChildOfClass("Humanoid")
+
+    if not camera or not root or not humanoid or humanoid.Health <= 0 then
+        return
+    end
+
+    if not isChance(character) then
+        return
+    end
+
+    local killerRoot = getNearestKillerRoot(root)
+
+    if not killerRoot then
+        return
+    end
+
+    local goal = CFrame.lookAt(camera.CFrame.Position, killerRoot.Position)
+    camera.CFrame = camera.CFrame:Lerp(goal, Config.AimSmoothness)
+end
+--
+
+local function setAimLock(value)
+    AimLockEnabled = value
+
+    pcall(function()
+        RunService:UnbindFromRenderStep("AimLockChance")
+    end)
+
+    if value then
+        pcall(function()
+            RunService:BindToRenderStep(
+                "AimLockChance",
+                Enum.RenderPriority.Camera.Value + 1,
+                aimStep
+            )
+        end)
+    end
+end
+
+--==================================================
+-- ONE SHOT AUTOMATICO
+--==================================================
+
+local function isOneShotTrack(track)
+    local animation = track.Animation
+
+    if not animation then
+        return false
+    end
+
+    if Config.OneShotAnimationIds[animation.AnimationId] then
+        return true
+    end
+
+    local text = string.lower(animation.Name .. " " .. track.Name)
+
+    for _, keyword in ipairs(Config.OneShotKeywords) do
+        if string.find(text, keyword, 1, true) then
+            return true
+        end
+    end
+
+    return false
+end
+--
+
+local function endAutoLock(token)
+    if AutoLockToken == token then
+        AutoLockActive = false
+        ActiveShotTrack = nil
+        refreshBodyLock()
+    end
+end
+--
+
+local function onAnimationStarted(track)
+    if LearningOneShot then
+        local priority = track.Priority
+
+        if priority == Enum.AnimationPriority.Core
+            or priority == Enum.AnimationPriority.Idle
+            or priority == Enum.AnimationPriority.Movement then
+            return
+        end
+
+        local animation = track.Animation
+
+        if animation then
+            LearningOneShot = false
+            Config.OneShotAnimationIds[animation.AnimationId] = true
+
+            print("ONE SHOT aprendido:", animation.Name, animation.AnimationId)
+            print('Para guardarlo fijo, agrega en Config: OneShotAnimationIds = {["'
+                .. animation.AnimationId .. '"] = true}')
+
+            NotifyFn("Animacion aprendida: " .. animation.Name)
+        end
+
+        return
+    end
+
+    if not AutoOneShotEnabled then
+        return
+    end
+
+    if not isOneShotTrack(track) then
+        return
+    end
+
+    if not isChance(LocalPlayer.Character) then
+        return
+    end
+
+    AutoLockToken += 1
+    local token = AutoLockToken
+
+    AutoLockActive = true
+    ActiveShotTrack = track
+    refreshBodyLock()
+
+    track.Stopped:Connect(function()
+        task.delay(Config.OneShotExtraTime, endAutoLock, token)
+    end)
+
+    local maxTime = (track.Length > 0 and track.Length or 2) + 1
+    task.delay(maxTime, endAutoLock, token)
+end
+--
+
+local function pollAnimations()
+    local character = LocalPlayer.Character
+    local humanoid = character
+        and character:FindFirstChildOfClass("Humanoid")
+    local animator = humanoid
+        and humanoid:FindFirstChildOfClass("Animator")
+
+    if not animator then
+        return
+    end
+
+    local current = {}
+
+    for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+        current[track] = true
+
+        if not SeenTracks[track] then
+            onAnimationStarted(track)
+        end
+    end
+
+    SeenTracks = current
+end
+--
+
+local function updateAnimationWatcher()
+    local needed = AutoOneShotEnabled or LearningOneShot
+
+    if needed and not AnimationWatcher then
+        AnimationWatcher = RunService.Heartbeat:Connect(pollAnimations)
+    elseif not needed and AnimationWatcher then
+        AnimationWatcher:Disconnect()
+        AnimationWatcher = nil
+    end
+end
+--
+
+local function setAutoOneShot(value)
+    AutoOneShotEnabled = value
+
+    if not value then
+        AutoLockToken += 1
+        AutoLockActive = false
+        ActiveShotTrack = nil
+        refreshBodyLock()
+    end
+
+    updateAnimationWatcher()
+end
+--
+
+local function learnOneShot()
+    LearningOneShot = true
+    updateAnimationWatcher()
+
+    -- cancela el modo aprender si no usas One Shot en 15 segundos
+    task.delay(15, function()
+        if LearningOneShot then
+            LearningOneShot = false
+            updateAnimationWatcher()
+            NotifyFn("Tiempo agotado, no se detecto ninguna animacion.")
+        end
+    end)
+end
+
+--==================================================
+-- ESP (KILLERS ROJO / SURVIVORS VERDE)
+--==================================================
+
+local ESPEnabled = false
+local ESPRunning = false
+local ESPObjects = {}
+
+local ESPSettings = {
+    ShowKillers = true,
+    ShowSurvivors = true,
+
+    ShowRole = true,
+    ShowName = true,
+    ShowDistance = true,
+
+    Highlight = true,
+    TextSize = 12,
+
+    KillerColor = Config.ESPKillerColor,
+    SurvivorColor = Config.ESPSurvivorColor,
+}
+
+local RoleKeys = {
+    "Character", "CharacterName", "Role",
+    "Class", "Survivor", "Killer", "Skin",
+}
+
+local function readRoleValue(object)
+    for _, key in ipairs(RoleKeys) do
+        local value = object:GetAttribute(key)
+
+        if type(value) == "string" and value ~= "" then
+            return value
+        end
+    end
+
+    for _, key in ipairs(RoleKeys) do
+        local child = object:FindFirstChild(key)
+
+        if child and child:IsA("StringValue") and child.Value ~= "" then
+            return child.Value
+        end
+    end
+
+    return nil
+end
+--
+
+local function getESPInfo(model)
+    local player = Players:GetPlayerFromCharacter(model)
+    local playerName = player and player.DisplayName or model.Name
+    local role = readRoleValue(model)
+
+    if not role and player then
+        role = readRoleValue(player)
+    end
+
+    if not role
+        and player
+        and model.Name ~= player.Name
+        and model.Name ~= player.DisplayName then
+        role = model.Name
+    end
+
+    return playerName, role
+end
+--
+
+local function removeESP(model)
+    local data = ESPObjects[model]
+
+    if data then
+        pcall(function() data.Highlight:Destroy() end)
+        pcall(function() data.Billboard:Destroy() end)
+        ESPObjects[model] = nil
+    end
+end
+--
+
+local function clearESP()
+    for model in pairs(ESPObjects) do
+        removeESP(model)
+    end
+end
+--
+
+local function ensureESP(model, isKiller)
+    if model == LocalPlayer.Character then
+        return nil
+    end
+
+    local root = model:FindFirstChild("HumanoidRootPart")
+
+    if not root then
+        return nil
+    end
+
+    local data = ESPObjects[model]
+
+    if data and data.Root == root and data.IsKiller == isKiller then
+        return data
+    end
+
+    if data then
+        removeESP(model)
+    end
+
+    local color = isKiller
+        and ESPSettings.KillerColor
+        or ESPSettings.SurvivorColor
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ESPHighlight"
+    highlight.FillColor = color
+    highlight.FillTransparency = 0.75
+    highlight.OutlineColor = color
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Adornee = model
+    highlight.Parent = model
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESPLabel"
+    billboard.Adornee = root
+    billboard.AlwaysOnTop = true
+    billboard.Size = UDim2.fromOffset(220, 60)
+    billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+    billboard.MaxDistance = math.huge
+    billboard.Parent = root
+
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = ESPSettings.TextSize
+    label.TextColor3 = color
+    label.TextStrokeTransparency = 0.4
+    label.Text = ""
+    label.Parent = billboard
+
+    data = {
+        Highlight = highlight,
+        Billboard = billboard,
+        Label = label,
+        Root = root,
+        IsKiller = isKiller,
+        LastText = "",
+        Color = color,
+    }
+
+    ESPObjects[model] = data
+
+    return data
+end
+--
+
+local function applyESPStyle(data)
+    local color = data.IsKiller
+        and ESPSettings.KillerColor
+        or ESPSettings.SurvivorColor
+
+    if data.Color ~= color then
+        data.Color = color
+        data.Highlight.FillColor = color
+        data.Highlight.OutlineColor = color
+        data.Label.TextColor3 = color
+    end
+
+    if data.Highlight.Enabled ~= ESPSettings.Highlight then
+        data.Highlight.Enabled = ESPSettings.Highlight
+    end
+
+    if data.Label.TextSize ~= ESPSettings.TextSize then
+        data.Label.TextSize = ESPSettings.TextSize
+    end
+end
+--
+
+local function updateESPLabel(model, data, myRoot)
+    local playerName, role = getESPInfo(model)
+
+    role = role or (data.IsKiller and "Killer" or "Survivor")
+
+    local text = ""
+
+    if ESPSettings.ShowName and ESPSettings.ShowRole then
+        text = playerName .. " (" .. role .. ")"
+    elseif ESPSettings.ShowName then
+        text = playerName
+    elseif ESPSettings.ShowRole then
+        text = role
+    end
+
+    if ESPSettings.ShowDistance and myRoot then
+        local distance = math.floor(
+            (data.Root.Position - myRoot.Position).Magnitude
+        )
+
+        if text ~= "" then
+            text = text .. "\n"
+        end
+
+        text = text .. "[" .. distance .. "m]"
+    end
+
+    if text ~= data.LastText then
+        data.LastText = text
+        data.Label.Text = text
+    end
+
+    local visible = text ~= ""
+
+    if data.Billboard.Enabled ~= visible then
+        data.Billboard.Enabled = visible
+    end
+end
+--
+
+local function scanESP()
+    local playersFolder = Workspace:FindFirstChild("Players")
+
+    if not playersFolder then
+        clearESP()
+        return
+    end
+
+    local killers = playersFolder:FindFirstChild("Killers")
+    local survivors = playersFolder:FindFirstChild("Survivors")
+
+    local character = LocalPlayer.Character
+    local myRoot = character
+        and character:FindFirstChild("HumanoidRootPart")
+
+    local alive = {}
+
+    local function handle(folder, isKiller)
+        if not folder then
+            return
+        end
+
+        for _, model in ipairs(folder:GetChildren()) do
+            if model:IsA("Model") then
+                local data = ensureESP(model, isKiller)
+
+                if data then
+                    alive[model] = true
+                    applyESPStyle(data)
+                    updateESPLabel(model, data, myRoot)
+                end
+            end
+        end
+    end
+
+    if ESPSettings.ShowKillers then
+        handle(killers, true)
+    end
+
+    if ESPSettings.ShowSurvivors then
+        handle(survivors, false)
+    end
+
+    for model in pairs(ESPObjects) do
+        if not alive[model] or not model.Parent then
+            removeESP(model)
+        end
+    end
+end
+--
+
+local function setESP(value)
+    ESPEnabled = value
+
+    if not value then
+        clearESP()
+        return
+    end
+
+    if ESPRunning then
+        return
+    end
+
+    ESPRunning = true
+
+    task.spawn(function()
+        while ESPEnabled do
+            pcall(scanESP)
+            task.wait(Config.ESPUpdateRate)
+        end
+
+        ESPRunning = false
+        clearESP()
+    end)
+end
+
+--==================================================
+-- ESP GENERADORES
+--==================================================
+
+local GenESPEnabled = false
+local GenESPRunning = false
+local GenObjects = {}
+
+local GenSettings = {
+    -- rojo al inicio, amarillo desde la mitad, verde al 100%
+    LowColor = Color3.fromRGB(255, 60, 60),
+    MidColor = Color3.fromRGB(255, 220, 60),
+    DoneColor = Color3.fromRGB(80, 255, 120),
+    ShowDistance = true,
+    ShowProgress = true,
+    Highlight = true,
+    TextSize = 12,
+    ScanRate = 1,
+}
+
+local function getGeneratorRoot(model)
+    return model.PrimaryPart
+        or model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+-- Si el progreso en tu juego va de 0 a 1, cambia GEN_MAX a 1
+local GEN_MAX = 100
+
+local function getGeneratorProgress(model)
+    local value = model:GetAttribute("Progress")
+
+    if type(value) ~= "number" then
+        value = nil
+
+        for _, d in ipairs(model:GetDescendants()) do
+            if d.Name == "Progress"
+                and (d:IsA("NumberValue") or d:IsA("IntValue")) then
+                value = d.Value
+                break
+            elseif d.Name == "BarUI" and d:IsA("SurfaceGui") then
+                -- barra del juego: el ancho (Scale) de "Bar" es el progreso
+                local bar = d:FindFirstChild("Bar", true)
+
+                if bar and bar:IsA("GuiObject") then
+                    return math.clamp(
+                        math.floor(bar.Size.X.Scale * 100 + 0.5),
+                        0,
+                        100
+                    )
+                end
+            elseif d:IsA("TextLabel")
+                and not (d.Parent and d.Parent.Name == "GenESPLabel") then
+                -- si el juego muestra el porcentaje en un texto, se lee de ahi
+                local number = string.match(d.Text, "(%d+)%s*%%")
+
+                if number then
+                    return math.clamp(tonumber(number), 0, 100)
+                end
+            end
+        end
+    end
+
+    if type(value) ~= "number" then
+        return nil
+    end
+
+    return math.clamp(math.floor(value / GEN_MAX * 100), 0, 100)
+end
+--
+
+local function isGeneratorModel(object)
+    if not object:IsA("Model")
+        or string.lower(object.Name) ~= "generator" then
+        return false
+    end
+
+    -- ignora submodelos dentro de otro Generator
+    local parent = object.Parent
+
+    while parent and parent ~= Workspace do
+        if parent:IsA("Model")
+            and string.lower(parent.Name) == "generator" then
+            return false
+        end
+
+        parent = parent.Parent
+    end
+
+    return true
+end
+--
+
+local function findGenerators()
+    local list = {}
+    local map = Workspace:FindFirstChild("Map")
+    local ingame = map and map:FindFirstChild("Ingame")
+
+    -- sin carpeta Ingame = lobby, no se muestra nada
+    if not ingame then
+        return list
+    end
+
+    for _, object in ipairs(ingame:GetDescendants()) do
+        if isGeneratorModel(object) then
+            list[#list + 1] = object
+        end
+    end
+
+    return list
+end
+--
+
+local function removeGenESP(model)
+    local data = GenObjects[model]
+
+    if data then
+        pcall(function() data.Highlight:Destroy() end)
+        pcall(function() data.Billboard:Destroy() end)
+        GenObjects[model] = nil
+    end
+end
+--
+
+local function clearGenESP()
+    for model in pairs(GenObjects) do
+        removeGenESP(model)
+    end
+end
+--
+
+local function ensureGenESP(model)
+    local root = getGeneratorRoot(model)
+
+    if not root then
+        return nil
+    end
+
+    local data = GenObjects[model]
+
+    if data and data.Root == root then
+        return data
+    end
+
+    if data then
+        removeGenESP(model)
+    end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "GenESPHighlight"
+    highlight.FillColor = GenSettings.LowColor
+    highlight.FillTransparency = 0.75
+    highlight.OutlineColor = GenSettings.LowColor
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Adornee = model
+    highlight.Parent = model
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "GenESPLabel"
+    billboard.Adornee = root
+    billboard.AlwaysOnTop = true
+    billboard.Size = UDim2.fromOffset(200, 50)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.MaxDistance = math.huge
+    billboard.Parent = root
+
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = GenSettings.TextSize
+    label.TextColor3 = GenSettings.LowColor
+    label.TextStrokeTransparency = 0.4
+    label.Text = ""
+    label.Parent = billboard
+
+    data = {
+        Highlight = highlight,
+        Label = label,
+        Billboard = billboard,
+        Root = root,
+    }
+
+    GenObjects[model] = data
+
+    return data
+end
+--
+
+local function updateGenESP(model, data, myRoot)
+    local progress = getGeneratorProgress(model)
+    local color = GenSettings.LowColor
+
+    if progress then
+        if progress >= 50 then
+            color = GenSettings.MidColor:Lerp(
+                GenSettings.DoneColor,
+                (progress - 50) / 50
+            )
+        else
+            color = GenSettings.LowColor:Lerp(
+                GenSettings.MidColor,
+                progress / 50
+            )
+        end
+    end
+
+    data.Highlight.FillColor = color
+    data.Highlight.OutlineColor = color
+    data.Highlight.Enabled = GenSettings.Highlight
+    data.Label.TextColor3 = color
+    data.Label.TextSize = GenSettings.TextSize
+
+    local text = "Generador"
+
+    if GenSettings.ShowProgress and progress then
+        text = text .. " " .. progress .. "%"
+    end
+
+    if GenSettings.ShowDistance and myRoot then
+        local distance = math.floor(
+            (data.Root.Position - myRoot.Position).Magnitude
+        )
+
+        text = text .. "\n[" .. distance .. "m]"
+    end
+
+    data.Label.Text = text
+end
+--
+
+local function scanGenESP()
+    local character = LocalPlayer.Character
+    local myRoot = character
+        and character:FindFirstChild("HumanoidRootPart")
+
+    local alive = {}
+
+    for _, model in ipairs(findGenerators()) do
+        local data = ensureGenESP(model)
+
+        if data then
+            alive[model] = true
+            updateGenESP(model, data, myRoot)
+        end
+    end
+
+    for model in pairs(GenObjects) do
+        if not alive[model] or not model.Parent then
+            removeGenESP(model)
+        end
+    end
+end
+--
+
+local function setGenESP(value)
+    GenESPEnabled = value
+
+    if not value then
+        clearGenESP()
+        return
+    end
+
+    if GenESPRunning then
+        return
+    end
+
+    GenESPRunning = true
+
+    task.spawn(function()
+        while GenESPEnabled do
+            pcall(scanGenESP)
+            task.wait(GenSettings.ScanRate)
+        end
+
+        GenESPRunning = false
+        clearGenESP()
+    end)
+end
+--
+
+-- Imprime todo lo que se llame "gener..." en el Workspace
+local function dumpGenerators()
+    print("===== DEBUG GENERADORES =====")
+
+    local count = 0
+
+    for _, object in ipairs(Workspace:GetDescendants()) do
+        if string.find(string.lower(object.Name), "gener", 1, true) then
+            count += 1
+
+            print("GEN:", object.ClassName, object:GetFullName())
+
+            for name, value in pairs(object:GetAttributes()) do
+                print("   atributo:", name, value)
+            end
+
+            local names = {}
+
+            for _, child in ipairs(object:GetChildren()) do
+                names[#names + 1] = child.Name .. "(" .. child.ClassName .. ")"
+            end
+
+            if #names > 0 then
+                print("   hijos:", table.concat(names, ", "))
+            end
+        end
+    end
+
+    print("Total encontrados:", count)
+    print("Detectados por el ESP:", #findGenerators())
+    print("=============================")
+end
+
+-- Imprime los valores que podrian indicar el progreso
+local function dumpGenProgress()
+    print("===== PROGRESO GENERADORES =====")
+
+    for _, gen in ipairs(findGenerators()) do
+        print("GEN:", gen:GetFullName())
+
+        for name, value in pairs(gen:GetAttributes()) do
+            print("  attr:", name, value)
+        end
+
+        for _, d in ipairs(gen:GetDescendants()) do
+            if d:IsA("ValueBase") then
+                print("  valor:", d:GetFullName(), d.Value)
+            elseif d.Name == "Progress" and d:IsA("BasePart") then
+                print(
+                    "  Progress size:", d.Size,
+                    "transp:", d.Transparency,
+                    "color:", d.Color
+                )
+
+                for name, value in pairs(d:GetAttributes()) do
+                    print("    attr:", name, value)
+                end
+
+                for _, c in ipairs(d:GetDescendants()) do
+                    local extra = ""
+
+                    if c:IsA("TextLabel") then
+                        extra = c.Text
+                    elseif c:IsA("GuiObject") then
+                        extra = tostring(c.Size)
+                    end
+
+                    print("    hijo:", c.Name, c.ClassName, extra)
+                end
+            end
+        end
+    end
+
+    print("================================")
+end
+
+--==================================================
+-- ESP ITEMS (BOTIQUINES / BLOXY COLAS)
+--==================================================
+
+local ItemESPRunning = false
+local ItemObjects = {}
+
+local ItemSettings = {
+    Medkit = false,
+    Cola = false,
+
+    ShowDistance = true,
+    Highlight = true,
+    TextSize = 12,
+    ScanRate = 1.5,
+
+    MedkitColor = Color3.fromRGB(255, 90, 120),
+    ColaColor = Color3.fromRGB(80, 200, 255),
+}
+
+local ItemLabels = {
+    Medkit = "Botiquin",
+    Cola = "Bloxy Cola",
+}
+
+local function normalizeName(name)
+    return (string.lower(name):gsub("[%s_%-]", ""))
+end
+--
+
+-- devuelve "Medkit", "Cola" o nil
+local function getItemKind(object)
+    -- solo items reales (Tool/Model), no las Parts marcador de ItemLocations
+    if not (object:IsA("Tool") or object:IsA("Model")) then
+        return nil
+    end
+
+    local name = normalizeName(object.Name)
+
+    if name == "medkit" then
+        return "Medkit"
+    end
+
+    if name == "bloxycola" then
+        return "Cola"
+    end
+
+    return nil
+end
+--
+
+local function hasItemAncestor(object, stopAt)
+    local parent = object.Parent
+
+    while parent and parent ~= stopAt do
+        if getItemKind(parent) then
+            return true
+        end
+
+        parent = parent.Parent
+    end
+
+    return false
+end
+--
+
+local function isInItemLocations(object, stopAt)
+    local parent = object.Parent
+
+    while parent and parent ~= stopAt do
+        if string.lower(parent.Name) == "itemlocations" then
+            return true
+        end
+
+        parent = parent.Parent
+    end
+
+    return false
+end
+--
+
+local function findItems()
+    local list = {}
+    local map = Workspace:FindFirstChild("Map")
+    local ingame = map and map:FindFirstChild("Ingame")
+
+    -- sin carpeta Ingame = lobby, no se muestra nada
+    if not ingame then
+        return list
+    end
+
+    for _, object in ipairs(ingame:GetDescendants()) do
+        local kind = getItemKind(object)
+
+        if kind
+            and not hasItemAncestor(object, ingame)
+            and not isInItemLocations(object, ingame) then
+            list[#list + 1] = {Object = object, Kind = kind}
+        end
+    end
+
+    return list
+end
+--
+
+local function getItemRoot(object)
+    if object:IsA("BasePart") then
+        return object
+    end
+
+    local itemRoot = object:FindFirstChild("ItemRoot")
+
+    if itemRoot and itemRoot:IsA("BasePart") then
+        return itemRoot
+    end
+
+    if object:IsA("Tool") then
+        return object:FindFirstChild("Handle")
+            or object:FindFirstChildWhichIsA("BasePart", true)
+    end
+
+    return object.PrimaryPart
+        or object:FindFirstChildWhichIsA("BasePart", true)
+end
+--
+
+local function removeItemESP(object)
+    local data = ItemObjects[object]
+
+    if data then
+        pcall(function() data.Highlight:Destroy() end)
+        pcall(function() data.Billboard:Destroy() end)
+        ItemObjects[object] = nil
+    end
+end
+--
+
+local function clearItemESP()
+    for object in pairs(ItemObjects) do
+        removeItemESP(object)
+    end
+end
+--
+
+local function ensureItemESP(object, kind)
+    local root = getItemRoot(object)
+
+    if not root then
+        return nil
+    end
+
+    local data = ItemObjects[object]
+
+    if data and data.Root == root and data.Kind == kind then
+        return data
+    end
+
+    if data then
+        removeItemESP(object)
+    end
+
+    local color = kind == "Medkit"
+        and ItemSettings.MedkitColor
+        or ItemSettings.ColaColor
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ItemESPHighlight"
+    highlight.FillColor = color
+    highlight.FillTransparency = 0.6
+    highlight.OutlineColor = color
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Adornee = object:IsA("Tool") and root or object
+    highlight.Parent = root
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ItemESPLabel"
+    billboard.Adornee = root
+    billboard.AlwaysOnTop = true
+    billboard.Size = UDim2.fromOffset(180, 44)
+    billboard.StudsOffset = Vector3.new(0, 2, 0)
+    billboard.MaxDistance = math.huge
+    billboard.Parent = root
+
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = ItemSettings.TextSize
+    label.TextColor3 = color
+    label.TextStrokeTransparency = 0.4
+    label.Text = ""
+    label.Parent = billboard
+
+    data = {
+        Highlight = highlight,
+        Label = label,
+        Billboard = billboard,
+        Root = root,
+        Kind = kind,
+    }
+
+    ItemObjects[object] = data
+
+    return data
+end
+--
+
+local function updateItemESP(data, myRoot)
+    local color = data.Kind == "Medkit"
+        and ItemSettings.MedkitColor
+        or ItemSettings.ColaColor
+
+    data.Highlight.FillColor = color
+    data.Highlight.OutlineColor = color
+    data.Highlight.Enabled = ItemSettings.Highlight
+    data.Label.TextColor3 = color
+    data.Label.TextSize = ItemSettings.TextSize
+
+    local text = ItemLabels[data.Kind]
+
+    if ItemSettings.ShowDistance and myRoot then
+        local distance = math.floor(
+            (data.Root.Position - myRoot.Position).Magnitude
+        )
+
+        text = text .. "\n[" .. distance .. "m]"
+    end
+
+    data.Label.Text = text
+end
+--
+
+local function scanItemESP()
+    local character = LocalPlayer.Character
+    local myRoot = character
+        and character:FindFirstChild("HumanoidRootPart")
+
+    local alive = {}
+
+    for _, item in ipairs(findItems()) do
+        if ItemSettings[item.Kind] then
+            local data = ensureItemESP(item.Object, item.Kind)
+
+            if data then
+                alive[item.Object] = true
+                updateItemESP(data, myRoot)
+            end
+        end
+    end
+
+    for object in pairs(ItemObjects) do
+        if not alive[object] or not object.Parent then
+            removeItemESP(object)
+        end
+    end
+end
+--
+
+local function refreshItemESP()
+    if ItemESPRunning then
+        return
+    end
+
+    if not (ItemSettings.Medkit or ItemSettings.Cola) then
+        clearItemESP()
+        return
+    end
+
+    ItemESPRunning = true
+
+    task.spawn(function()
+        while ItemSettings.Medkit or ItemSettings.Cola do
+            pcall(scanItemESP)
+            task.wait(ItemSettings.ScanRate)
+        end
+
+        ItemESPRunning = false
+        clearItemESP()
+    end)
+end
+--
+
+-- Imprime lo que haya en Ingame que parezca un item
+local function dumpItems()
+    print("===== DEBUG ITEMS =====")
+
+    local map = Workspace:FindFirstChild("Map")
+    local ingame = map and map:FindFirstChild("Ingame")
+
+    if not ingame then
+        print("No existe Workspace.Map.Ingame")
+        return
+    end
+
+    local names = {}
+
+    for _, child in ipairs(ingame:GetChildren()) do
+        names[#names + 1] = child.Name .. "(" .. child.ClassName .. ")"
+    end
+
+    print("Hijos de Ingame:", table.concat(names, ", "))
+
+    for _, object in ipairs(ingame:GetDescendants()) do
+        local name = string.lower(object.Name)
+
+        if string.find(name, "medkit", 1, true)
+            or string.find(name, "cola", 1, true)
+            or string.find(name, "bloxy", 1, true) then
+            print("ITEM:", object.ClassName, object:GetFullName())
+        end
+    end
+
+    print("Detectados por el ESP:", #findItems())
+    print("=======================")
+end
+
+--==================================================
+-- ESTAMINA (MODULO SPRINTING DEL JUEGO)
+--==================================================
+
+local StaminaConn = nil
+local SprintModule = nil
+local SprintOriginals = nil
+
+local StaminaSettings = {
+    Custom = false,
+    Infinite = false,
+
+    Max = 100,
+    Loss = 10,
+    Gain = 20,
+    Speed = 28,
+}
+
+local function getSprintModule()
+    if SprintModule then
+        return SprintModule
+    end
+
+    local ok, result = pcall(function()
+        local module = game:GetService("ReplicatedStorage")
+            .Systems.Character.Game.Sprinting
+
+        return require(module)
+    end)
+
+    if ok and type(result) == "table" then
+        SprintModule = result
+
+        -- valores originales del juego, para poder restaurarlos
+        SprintOriginals = {
+            MaxStamina = result.MaxStamina,
+            StaminaLoss = result.StaminaLoss,
+            StaminaGain = result.StaminaGain,
+            SprintSpeed = result.SprintSpeed,
+            StaminaLossDisabled = result.StaminaLossDisabled,
+        }
+
+        return result
+    end
+
+    return nil
+end
+--
+
+local function restoreSprintValues(keys)
+    if not SprintModule or not SprintOriginals then
+        return
+    end
+
+    for _, key in ipairs(keys) do
+        SprintModule[key] = SprintOriginals[key]
+    end
+end
+--
+
+local function fireStaminaChanged(module)
+    pcall(function()
+        module.StaminaChanged:Fire()
+    end)
+end
+--
+
+local function staminaStep()
+    local module = getSprintModule()
+
+    if not module then
+        return
+    end
+
+    if StaminaSettings.Custom then
+        module.MaxStamina = StaminaSettings.Max
+        module.StaminaLoss = StaminaSettings.Loss
+        module.StaminaGain = StaminaSettings.Gain
+        module.SprintSpeed = StaminaSettings.Speed
+    end
+
+    if StaminaSettings.Infinite then
+        module.StaminaLossDisabled = true
+
+        local max = module.MaxStamina
+
+        if type(max) == "number" and module.Stamina ~= max then
+            module.Stamina = max
+            fireStaminaChanged(module)
+        end
+    end
+end
+--
+
+local function refreshStamina()
+    local needed = StaminaSettings.Custom or StaminaSettings.Infinite
+
+    if needed and not StaminaConn then
+        StaminaConn = RunService.Heartbeat:Connect(function()
+            pcall(staminaStep)
+        end)
+    elseif not needed and StaminaConn then
+        StaminaConn:Disconnect()
+        StaminaConn = nil
+    end
+end
+--
+
+local function setCustomStamina(value)
+    if value and not getSprintModule() then
+        NotifyFn("No se encontro el modulo de estamina.")
+    end
+
+    StaminaSettings.Custom = value
+
+    if not value then
+        restoreSprintValues({
+            "MaxStamina", "StaminaLoss", "StaminaGain", "SprintSpeed",
+        })
+    end
+
+    refreshStamina()
+end
+--
+
+local function setInfiniteStamina(value)
+    if value and not getSprintModule() then
+        NotifyFn("No se encontro el modulo de estamina.")
+    end
+
+    StaminaSettings.Infinite = value
+
+    if not value then
+        restoreSprintValues({"StaminaLossDisabled"})
+    end
+
+    refreshStamina()
+end
+--
+
+local function fillStamina()
+    local module = getSprintModule()
+
+    if module and type(module.MaxStamina) == "number" then
+        module.Stamina = module.MaxStamina
+        fireStaminaChanged(module)
+    end
+end
+
+--==================================================
+-- DEBUG
+--==================================================
+
+local function printDebug()
+    local character = LocalPlayer.Character
+
+    print("===== BODY LOCK DEBUG =====")
+    print("Personaje:", character and character:GetFullName() or "nil")
+
+    if character then
+        for name, value in pairs(character:GetAttributes()) do
+            print("Atributo personaje:", name, value)
+        end
+
+        for _, child in ipairs(character:GetChildren()) do
+            if child:IsA("StringValue") then
+                print("StringValue:", child.Name, child.Value)
+            end
+        end
+    end
+
+    for name, value in pairs(LocalPlayer:GetAttributes()) do
+print("Atributo jugador:", name, value)
+    end
+
+    local playersFolder = Workspace:FindFirstChild("Players")
+    local killersFolder = playersFolder
+        and playersFolder:FindFirstChild("Killers")
+
+    print("Carpeta Killers:", killersFolder and "encontrada" or "NO encontrada")
+    local survivorsFolder = playersFolder
+        and playersFolder:FindFirstChild("Survivors")
+
+    print("Carpeta Survivors:", survivorsFolder and "encontrada" or "NO encontrada")
+    print("Killers detectados:", #getKillerCandidates())
+    print("Chance detectado:", isChance(character))
+    print("Generadores detectados:", #findGenerators())
+    local humanoid = character
+        and character:FindFirstChildOfClass("Humanoid")
+    local animator = humanoid
+        and humanoid:FindFirstChildOfClass("Animator")
+
+    if animator then
+        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+            print(
+                "Animacion activa:",
+                track.Animation and track.Animation.Name,
+                track.Animation and track.Animation.AnimationId,
+                tostring(track.Priority)
+            )
+        end
+    end
+
+    print("===========================")
+end
+
+--==================================================
+-- OBSIDIAN UI
+--==================================================
+
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/refs/heads/main/"
+
+local success, Library = pcall(function()
+    return loadstring(game:HttpGet(repo .. "Library.lua"))()
+end)
+
+if not success or not Library then
+    warn("BODY LOCK: No se pudo cargar Obsidian.")
+    return
+end
+--
+
+--==================================================
+-- NOTIFICACIONES PERSONALIZADAS
+--==================================================
+
+local TweenService = game:GetService("TweenService")
+
+local NotifySettings = {
+    Custom = true,
+    Time = 4,
+    Width = 320,
+    Height = 72,
+    BorderColor = Color3.fromRGB(0, 100, 255),
+}
+
+local NotifyHolder = nil
+local NotifyOrder = 0
+
+local function getNotifyHolder()
+    if NotifyHolder and NotifyHolder.Parent then
+        return NotifyHolder
+    end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "BodyLockNotifications"
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    gui.DisplayOrder = 999
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+    local parented = pcall(function()
+        gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+    end)
+
+    if not parented or not gui.Parent then
+        gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+
+    local holder = Instance.new("Frame")
+    holder.Name = "Holder"
+    holder.BackgroundTransparency = 1
+    holder.AnchorPoint = Vector2.new(1, 0)
+    holder.Position = UDim2.new(1, -16, 0, 72)
+    holder.Size = UDim2.fromOffset(NotifySettings.Width, 600)
+    holder.Parent = gui
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 8)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+    layout.Parent = holder
+
+    NotifyHolder = holder
+
+    return holder
+end
+--
+
+local function showCustomNotification(title, text)
+    local holder = getNotifyHolder()
+    local width = NotifySettings.Width
+    local height = NotifySettings.Height
+
+    NotifyOrder += 1
+
+    local wrapper = Instance.new("Frame")
+    wrapper.BackgroundTransparency = 1
+    wrapper.Size = UDim2.fromOffset(width, height)
+    wrapper.LayoutOrder = NotifyOrder
+    wrapper.Parent = holder
+
+    -- tarjeta negra con borde azul (empieza fuera de pantalla)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.fromScale(1, 1)
+    card.Position = UDim2.fromOffset(width + 40, 0)
+    card.BackgroundColor3 = Color3.fromRGB(5, 5, 5)
+    card.BorderSizePixel = 0
+    card.Parent = wrapper
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 20)
+    corner.Parent = card
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 3
+    stroke.Color = NotifySettings.BorderColor
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = card
+
+    -- circulo blanco con la campana
+    local circleSize = math.floor(height * 0.66)
+
+    local circle = Instance.new("Frame")
+    circle.AnchorPoint = Vector2.new(0, 0.5)
+    circle.Position = UDim2.new(0, 16, 0.5, 0)
+    circle.Size = UDim2.fromOffset(circleSize, circleSize)
+    circle.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+    circle.BorderSizePixel = 0
+    circle.Parent = card
+
+    local circleCorner = Instance.new("UICorner")
+    circleCorner.CornerRadius = UDim.new(1, 0)
+    circleCorner.Parent = circle
+
+    local iconOk, icon = pcall(function()
+        return Library:GetIcon("bell")
+    end)
+
+    if iconOk and type(icon) == "table" and icon.Url then
+        local image = Instance.new("ImageLabel")
+        image.AnchorPoint = Vector2.new(0.5, 0.5)
+        image.Position = UDim2.fromScale(0.5, 0.5)
+        image.Size = UDim2.fromScale(0.58, 0.58)
+        image.BackgroundTransparency = 1
+        image.Image = icon.Url
+        image.ImageRectOffset = icon.ImageRectOffset
+        image.ImageRectSize = icon.ImageRectSize
+        image.ImageColor3 = Color3.fromRGB(0, 0, 0)
+        image.Parent = circle
+    else
+        local bell = Instance.new("TextLabel")
+        bell.BackgroundTransparency = 1
+        bell.Size = UDim2.fromScale(1, 1)
+        bell.Font = Enum.Font.GothamBold
+        bell.TextSize = 24
+        bell.TextColor3 = Color3.fromRGB(0, 0, 0)
+        bell.Text = "!"
+        bell.Parent = circle
+    end
+
+    -- textos
+    local textLeft = 16 + circleSize + 14
+
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.Position = UDim2.new(0, textLeft, 0, 10)
+    titleLabel.Size = UDim2.new(1, -(textLeft + 14), 0, 20)
+    titleLabel.Font = Enum.Font.GothamBold
+    titleLabel.TextSize = 16
+    titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    titleLabel.Text = title
+    titleLabel.Parent = card
+
+    local bodyLabel = Instance.new("TextLabel")
+    bodyLabel.BackgroundTransparency = 1
+    bodyLabel.Position = UDim2.new(0, textLeft, 0, 32)
+    bodyLabel.Size = UDim2.new(1, -(textLeft + 14), 1, -40)
+    bodyLabel.Font = Enum.Font.Gotham
+    bodyLabel.TextSize = 14
+    bodyLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+    bodyLabel.TextXAlignment = Enum.TextXAlignment.Left
+    bodyLabel.TextYAlignment = Enum.TextYAlignment.Top
+    bodyLabel.TextWrapped = true
+    bodyLabel.Text = text
+    bodyLabel.Parent = card
+
+    -- entra desde la derecha, espera y sale
+    TweenService:Create(
+        card,
+        TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        {Position = UDim2.fromOffset(0, 0)}
+    ):Play()
+
+    task.delay(NotifySettings.Time, function()
+        local out = TweenService:Create(
+            card,
+            TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+            {Position = UDim2.fromOffset(width + 40, 0)}
+        )
+
+        out:Play()
+        out.Completed:Wait()
+        wrapper:Destroy()
+    end)
+end
+--
+
+NotifyFn = function(text, title)
+    title = title or "BODY LOCK"
+    text = tostring(text)
+
+    if NotifySettings.Custom then
+        local ok = pcall(showCustomNotification, title, text)
+
+        if ok then
+            return
+        end
+    end
+
+    Library:Notify({
+        Title = title,
+        Description = text,
+        Time = 4,
+    })
+end
+--
+
+local Window = Library:CreateWindow({
+    Title = "BODY LOCK",
+    Footer = "V0.9 | Chance",
+    ToggleKeybind = Enum.KeyCode.RightControl,
+    Center = true,
+    AutoShow = true,
+    NotifySide = "Right",
+})
+
+local MainTab = Window:AddTab("Home", "home")
+local MainGroup = MainTab:AddLeftGroupbox("Body Lock")
+
+MainGroup:AddToggle("BodyLock", {
+    Text = "Body Lock (Chance)",
+    Tooltip = "Gira tu cuerpo hacia el killer mas cercano en tiempo real.",
+    Default = false,
+
+    Callback = function(Value)
+        setBodyLock(Value)
+    end,
+})
+
+MainGroup:AddToggle("AimLock", {
+    Text = "Aimlock (Chance)",
+    Tooltip = "Apunta tu camara al killer mas cercano en tiempo real.",
+    Default = false,
+
+    Callback = function(Value)
+        setAimLock(Value)
+    end,
+})
+
+MainGroup:AddToggle("AutoOneShot", {
+    Text = "Auto Body Lock (One Shot)",
+    Tooltip = "Activa el Body Lock solo mientras suena la animacion de One Shot.",
+    Default = false,
+
+    Callback = function(Value)
+        setAutoOneShot(Value)
+    end,
+})
+
+MainGroup:AddButton({
+    Text = "Aprender animacion One Shot",
+
+    Func = function()
+        learnOneShot()
+        NotifyFn("Usa One Shot ahora (15 s).")
+    end,
+})
+
+MainGroup:AddSlider("BodyLockSpeed", {
+    Text = "Velocidad giro Body Lock",
+    Default = Config.BodyLockSpeed,
+    Min = 10,
+    Max = 100,
+    Rounding = 0,
+
+    Callback = function(Value)
+        Config.BodyLockSpeed = Value
+    end,
+})
+
+MainGroup:AddSlider("PredictionTime", {
+    Text = "Prediccion (ms)",
+    Default = math.floor(Config.PredictionTime * 1000),
+    Min = 0,
+    Max = 300,
+    Rounding = 0,
+
+    Callback = function(Value)
+        Config.PredictionTime = Value / 1000
+    end,
+})
+
+MainGroup:AddSlider("MaxRange", {
+    Text = "Rango maximo (studs)",
+    Default = Config.MaxRange,
+    Min = 20,
+    Max = 300,
+    Rounding = 0,
+
+    Callback = function(Value)
+        Config.MaxRange = Value
+    end,
+})
+
+MainGroup:AddSlider("FinalSnap", {
+    Text = "Snap final (segundos)",
+    Default = Config.FinalSnapTime,
+    Min = 0.05,
+    Max = 1.5,
+    Rounding = 2,
+
+    Callback = function(Value)
+        Config.FinalSnapTime = Value
+    end,
+})
+
+MainGroup:AddSlider("AccelFactor", {
+    Text = "Anticipacion de giros",
+    Default = Config.AccelFactor,
+    Min = 0,
+    Max = 2,
+    Rounding = 1,
+
+    Callback = function(Value)
+        Config.AccelFactor = Value
+    end,
+})
+
+MainGroup:AddButton({
+    Text = "Debug (ver consola)",
+
+    Func = function()
+        printDebug()
+
+        NotifyFn("Informacion enviada a la consola.")
+    end,
+})
+
+--==================================================
+-- PESTANA ESP
+--==================================================
+
+local ESPTab = Window:AddTab("ESP", "eye")
+local ESPMain = ESPTab:AddLeftGroupbox("ESP")
+local ESPInfo = ESPTab:AddRightGroupbox("Informacion")
+local ESPStyle = ESPTab:AddLeftGroupbox("Estilo")
+
+ESPMain:AddToggle("ESPEnabled", {
+    Text = "Activar ESP",
+    Tooltip = "Funciona aparte del Body Lock y del Aimlock.",
+    Default = false,
+
+    Callback = function(Value)
+        setESP(Value)
+    end,
+})
+
+ESPMain:AddToggle("ESPKillers", {
+    Text = "Mostrar Killers",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowKillers = Value
+    end,
+})
+
+ESPMain:AddToggle("ESPSurvivors", {
+    Text = "Mostrar Survivors",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowSurvivors = Value
+    end,
+})
+
+ESPMain:AddToggle("ESPGenerators", {
+    Text = "Mostrar Generadores",
+    Tooltip = "Resalta los generadores y su progreso.",
+    Default = false,
+
+    Callback = function(Value)
+        setGenESP(Value)
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Generadores (consola)",
+
+    Func = function()
+        dumpGenerators()
+
+        NotifyFn("Generadores enviados a la consola.")
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Progreso (consola)",
+
+    Func = function()
+        dumpGenProgress()
+
+        NotifyFn("Progreso enviado a la consola.")
+    end,
+})
+
+ESPMain:AddToggle("ESPMedkits", {
+    Text = "Mostrar Botiquines",
+    Default = false,
+
+    Callback = function(Value)
+        ItemSettings.Medkit = Value
+        refreshItemESP()
+    end,
+})
+
+ESPMain:AddToggle("ESPColas", {
+    Text = "Mostrar Bloxy Colas",
+    Default = false,
+
+    Callback = function(Value)
+        ItemSettings.Cola = Value
+        refreshItemESP()
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Items (consola)",
+
+    Func = function()
+        dumpItems()
+
+        NotifyFn("Items enviados a la consola.")
+    end,
+})
+
+ESPInfo:AddToggle("ESPShowRole", {
+    Text = "Rol",
+    Tooltip = "Personaje del jugador (Chance, Slasher, etc.).",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowRole = Value
+    end,
+})
+
+ESPInfo:AddToggle("ESPShowName", {
+    Text = "Nombre de usuario",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowName = Value
+    end,
+})
+
+ESPInfo:AddToggle("ESPShowDistance", {
+    Text = "Distancia",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowDistance = Value
+        GenSettings.ShowDistance = Value
+        ItemSettings.ShowDistance = Value
+    end,
+})
+
+ESPStyle:AddToggle("ESPHighlight", {
+    Text = "Resaltar cuerpo",
+    Tooltip = "Contorno y relleno a traves de las paredes.",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.Highlight = Value
+        GenSettings.Highlight = Value
+        ItemSettings.Highlight = Value
+    end,
+})
+
+ESPStyle:AddSlider("ESPTextSize", {
+    Text = "Tamano del texto",
+    Default = ESPSettings.TextSize,
+    Min = 8,
+    Max = 24,
+    Rounding = 0,
+
+    Callback = function(Value)
+        ESPSettings.TextSize = Value
+        GenSettings.TextSize = Value
+        ItemSettings.TextSize = Value
+    end,
+})
+
+pcall(function()
+    ESPStyle:AddLabel("Color Killer"):AddColorPicker("ESPKillerColor", {
+        Default = ESPSettings.KillerColor,
+        Title = "Color Killer",
+
+        Callback = function(Value)
+            ESPSettings.KillerColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Survivor"):AddColorPicker("ESPSurvivorColor", {
+        Default = ESPSettings.SurvivorColor,
+        Title = "Color Survivor",
+
+        Callback = function(Value)
+            ESPSettings.SurvivorColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Generador 0%"):AddColorPicker("ESPGenLowColor", {
+        Default = GenSettings.LowColor,
+        Title = "Generador al inicio",
+
+        Callback = function(Value)
+            GenSettings.LowColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Generador 50%"):AddColorPicker("ESPGenMidColor", {
+        Default = GenSettings.MidColor,
+        Title = "Generador a la mitad",
+
+        Callback = function(Value)
+            GenSettings.MidColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Generador 100%"):AddColorPicker("ESPGenDoneColor", {
+        Default = GenSettings.DoneColor,
+        Title = "Generador completo",
+
+        Callback = function(Value)
+            GenSettings.DoneColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Botiquin"):AddColorPicker("ESPMedkitColor", {
+        Default = ItemSettings.MedkitColor,
+        Title = "Color Botiquin",
+
+        Callback = function(Value)
+            ItemSettings.MedkitColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Bloxy Cola"):AddColorPicker("ESPColaColor", {
+        Default = ItemSettings.ColaColor,
+        Title = "Color Bloxy Cola",
+
+        Callback = function(Value)
+            ItemSettings.ColaColor = Value
+        end,
+    })
+end)
+
+--==================================================
+-- PESTANA ESTAMINA
+--==================================================
+
+-- toma los valores originales del juego como punto de partida
+if getSprintModule() and SprintOriginals then
+    local o = SprintOriginals
+
+    if type(o.MaxStamina) == "number" then
+        StaminaSettings.Max = o.MaxStamina
+    end
+
+    if type(o.StaminaLoss) == "number" then
+        StaminaSettings.Loss = o.StaminaLoss
+    end
+
+    if type(o.StaminaGain) == "number" then
+        StaminaSettings.Gain = o.StaminaGain
+    end
+
+    if type(o.SprintSpeed) == "number" then
+        StaminaSettings.Speed = o.SprintSpeed
+    end
+end
+
+local StaminaTab = Window:AddTab("Estamina", "zap")
+local StaminaGroup = StaminaTab:AddLeftGroupbox("Estamina")
+local StaminaInfo = StaminaTab:AddRightGroupbox("Informacion")
+
+StaminaGroup:AddToggle("StaminaInfinite", {
+    Text = "Estamina inf",
+    Tooltip = "Tu estamina nunca baja, sea cual sea el maximo.",
+    Default = false,
+
+    Callback = function(Value)
+        setInfiniteStamina(Value)
+    end,
+})
+
+StaminaGroup:AddToggle("StaminaCustom", {
+    Text = "Usar valores personalizados",
+    Tooltip = "Aplica en tiempo real los valores de abajo. Al apagarlo vuelven los originales.",
+    Default = false,
+
+    Callback = function(Value)
+        setCustomStamina(Value)
+    end,
+})
+
+StaminaGroup:AddInput("StaminaMax", {
+    Text = "Estamina maxima",
+    Default = tostring(StaminaSettings.Max),
+    Numeric = true,
+    Finished = true,
+    Placeholder = "ej: 999",
+
+    Callback = function(Value)
+        local number = tonumber(Value)
+
+        if number and number > 0 then
+            StaminaSettings.Max = number
+        end
+    end,
+})
+
+StaminaGroup:AddSlider("StaminaLoss", {
+    Text = "Gasto (mayor = se gasta mas rapido)",
+    Default = math.clamp(StaminaSettings.Loss, 0, 100),
+    Min = 0,
+    Max = 100,
+    Rounding = 1,
+
+    Callback = function(Value)
+        StaminaSettings.Loss = Value
+    end,
+})
+
+StaminaGroup:AddSlider("StaminaGain", {
+    Text = "Recuperacion (mayor = mas rapido)",
+    Default = math.clamp(StaminaSettings.Gain, 0, 1000),
+    Min = 0,
+    Max = 1000,
+    Rounding = 1,
+
+    Callback = function(Value)
+        StaminaSettings.Gain = Value
+    end,
+})
+
+StaminaGroup:AddSlider("StaminaSpeed", {
+    Text = "Velocidad al correr",
+    Default = math.clamp(StaminaSettings.Speed, 8, 300),
+    Min = 8,
+    Max = 300,
+    Rounding = 1,
+
+    Callback = function(Value)
+        StaminaSettings.Speed = Value
+    end,
+})
+
+StaminaGroup:AddButton({
+    Text = "Llenar estamina ahora",
+
+    Func = function()
+        fillStamina()
+    end,
+})
+
+StaminaInfo:AddLabel(
+    "Estamina inf: la estamina se mantiene siempre en el maximo.",
+    true
+)
+
+StaminaInfo:AddLabel(
+    "Valores personalizados: el maximo no tiene limite, escribe el numero que quieras (ej: 999).",
+    true
+)
+
+StaminaInfo:AddLabel(
+    "Si algo no cambia, el juego pudo reiniciar el modulo: apaga y prende el toggle.",
+    true
+)
+
+--==================================================
+-- PESTANA AJUSTES
+--==================================================
+
+local SettingsTab = Window:AddTab("Ajustes", "settings")
+local NotifyGroup = SettingsTab:AddLeftGroupbox("Notificaciones")
+
+NotifyGroup:AddToggle("NotifyCustom", {
+    Text = "Notificaciones personalizadas",
+    Tooltip = "Apagado usa las notificaciones normales del menu.",
+    Default = true,
+
+    Callback = function(Value)
+        NotifySettings.Custom = Value
+    end,
+})
+
+NotifyGroup:AddSlider("NotifyTime", {
+    Text = "Duracion (segundos)",
+    Default = NotifySettings.Time,
+    Min = 1,
+    Max = 10,
+    Rounding = 0,
+
+    Callback = function(Value)
+        NotifySettings.Time = Value
+    end,
+})
+
+pcall(function()
+    NotifyGroup:AddLabel("Color del borde"):AddColorPicker("NotifyBorderColor", {
+        Default = NotifySettings.BorderColor,
+        Title = "Color del borde",
+
+        Callback = function(Value)
+            NotifySettings.BorderColor = Value
+        end,
+    })
+end)
+
+NotifyGroup:AddButton({
+    Text = "Probar notificacion",
+
+    Func = function()
+        NotifyFn("Asi se ve una notificacion.")
+    end,
+})
+
+--==================================================
+-- UI SETTINGS DE OBSIDIAN (menu, tema, configs)
+--==================================================
+
+local MenuGroup = SettingsTab:AddRightGroupbox("Menu", "wrench")
+
+pcall(function()
+    MenuGroup:AddToggle("KeybindMenuOpen", {
+        Default = Library.KeybindFrame and Library.KeybindFrame.Visible or false,
+        Text = "Abrir menu de keybinds",
+
+        Callback = function(Value)
+            if Library.KeybindFrame then
+                Library.KeybindFrame.Visible = Value
+            end
+        end,
+    })
+end)
+
+pcall(function()
+    MenuGroup:AddToggle("ShowCustomCursor", {
+        Text = "Cursor personalizado",
+        Default = true,
+
+        Callback = function(Value)
+            Library.ShowCustomCursor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    MenuGroup:AddDropdown("NotificationSide", {
+        Values = {"Left", "Right"},
+        Default = "Right",
+        Text = "Lado de notificaciones",
+
+        Callback = function(Value)
+            Library:SetNotifySide(Value)
+        end,
+    })
+end)
+
+pcall(function()
+    MenuGroup:AddDropdown("DPIDropdown", {
+        Values = {"50%", "75%", "100%", "125%", "150%", "175%", "200%"},
+        Default = "100%",
+        Text = "Tamano del menu (DPI)",
+
+        Callback = function(Value)
+            Value = Value:gsub("%%", "")
+            Library:SetDPIScale(tonumber(Value))
+        end,
+    })
+end)
+
+MenuGroup:AddDivider()
+
+pcall(function()
+    MenuGroup:AddLabel("Tecla del menu"):AddKeyPicker("MenuKeybind", {
+        Default = "RightControl",
+        NoUI = true,
+        Text = "Tecla del menu",
+    })
+
+    Library.ToggleKeybind = Library.Options.MenuKeybind
+end)
+
+MenuGroup:AddButton("Descargar script (Unload)", function()
+    Library:Unload()
+end)
+
+local addonsOk, addonsErr = pcall(function()
+    local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+    local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+    ThemeManager:SetLibrary(Library)
+    SaveManager:SetLibrary(Library)
+
+    SaveManager:IgnoreThemeSettings()
+    SaveManager:SetIgnoreIndexes({"MenuKeybind"})
+
+    ThemeManager:SetFolder("BodyLock")
+    SaveManager:SetFolder("BodyLock/Forsaken")
+
+    SaveManager:BuildConfigSection(SettingsTab)
+    ThemeManager:ApplyToTab(SettingsTab)
+
+    SaveManager:LoadAutoloadConfig()
+end)
+
+if not addonsOk then
+    warn("[BODY LOCK] Temas/configs no disponibles:", addonsErr)
+end
+
+print("BODY LOCK V0.9 cargado.")
+
+NotifyFn("V0.9 cargado correctamente.")
