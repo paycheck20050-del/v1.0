@@ -1,7 +1,7 @@
--- BODY LOCK: parte 1 de 9 (pegar y ejecutar en orden)
+-- BODY LOCK: parte 1 de 11 (pegar y ejecutar en orden)
 writefile("BodyLock.lua", [==[
 --==================================================
--- BODY LOCK + AIMLOCK + ESP (CHANCE) V0.9
+-- BODY LOCK + AIMLOCK + ESP (CHANCE) V1.0
 -- Gira el cuerpo hacia el killer mas cercano en tiempo real
 --==================================================
 
@@ -338,8 +338,8 @@ local function lockStep()
         predicted = killerRoot.Position
     end
 ]==])
-print("Parte 1 de 9 guardada")
--- BODY LOCK: parte 2 de 9 (pegar y ejecutar en orden)
+print("Parte 1 de 11 guardada")
+-- BODY LOCK: parte 2 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
     local flatTarget = Vector3.new(
@@ -679,8 +679,8 @@ local function getESPInfo(model)
     end
 
 ]==])
-print("Parte 2 de 9 guardada")
--- BODY LOCK: parte 3 de 9 (pegar y ejecutar en orden)
+print("Parte 2 de 11 guardada")
+-- BODY LOCK: parte 3 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
     if not role
         and player
@@ -1020,8 +1020,8 @@ local function findGenerators()
     if not ingame then
         return list
 ]==])
-print("Parte 3 de 9 guardada")
--- BODY LOCK: parte 4 de 9 (pegar y ejecutar en orden)
+print("Parte 3 de 11 guardada")
+-- BODY LOCK: parte 4 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
     end
 
@@ -1361,8 +1361,8 @@ local function isInItemLocations(object, stopAt)
 end
 --
 ]==])
-print("Parte 4 de 9 guardada")
--- BODY LOCK: parte 5 de 9 (pegar y ejecutar en orden)
+print("Parte 4 de 11 guardada")
+-- BODY LOCK: parte 5 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local function findItems()
@@ -1600,34 +1600,50 @@ local function dumpItems()
     print("Detectados por el ESP:", #findItems())
     print("=======================")
 end
+]==])
+print("Parte 5 de 11 guardada")
+-- BODY LOCK: parte 6 de 11 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 --==================================================
--- ESP PLANTAS DE AZURE + REGALOS (NAVIDAD)
+-- ESP PLANTAS DE AZURE + REGALOS (V2)
 --==================================================
 
 local EventESPRunning = false
 local EventObjects = {}
 local EventHolder = nil
+local EventCache = {}
+local EventForceScan = false
+
+local BasePlantKeywords = {"seeker", "bulb", "stigmat", "bloom", "plant"}
+local BaseGiftKeywords = {"gift", "present", "regalo"}
+local RangeKeywords = {"range", "radius", "aura", "zone", "area", "detect"}
 
 local EventSettings = {
     Plants = false,
     Gifts = false,
 
-    -- radio del circulo de las plantas, en studs
+    -- radio de respaldo si no se encuentra el real
     PlantRadius = 25,
+    AutoRadius = true,
     RingThickness = 0.6,
 
     ShowDistance = true,
     Highlight = true,
     TextSize = 12,
-    ScanRate = 2,
+
+    -- escaneo pesado cada X segundos (mas alto = menos lag)
+    ScanRate = 6,
+    -- refresco liviano de textos y circulos
+    UpdateRate = 0.5,
+    -- objetos revisados antes de ceder el hilo (evita tirones)
+    ScanChunk = 300,
 
     PlantColor = Color3.fromRGB(180, 80, 255),
     GiftColor = Color3.fromRGB(255, 215, 60),
 
-    -- palabras que se buscan en el nombre de los objetos
-    PlantKeywords = {"seeker", "bulb", "stigmat", "bloom", "plant"},
-    GiftKeywords = {"gift", "present", "regalo"},
+    PlantKeywords = table.clone(BasePlantKeywords),
+    GiftKeywords = table.clone(BaseGiftKeywords),
 }
 
 local EventLabels = {
@@ -1648,20 +1664,20 @@ local function eventNameMatches(name, keywords)
 end
 --
 
--- devuelve "Plant", "Gift" o nil
-local function getEventKind(object)
+-- "any" = ignora los toggles (para el debug)
+local function getEventKind(object, any)
     if not (object:IsA("Model")
         or object:IsA("BasePart")
         or object:IsA("Tool")) then
         return nil
     end
 
-    if EventSettings.Plants
+    if (any or EventSettings.Plants)
         and eventNameMatches(object.Name, EventSettings.PlantKeywords) then
         return "Plant"
     end
 
-    if EventSettings.Gifts
+    if (any or EventSettings.Gifts)
         and eventNameMatches(object.Name, EventSettings.GiftKeywords) then
         return "Gift"
     end
@@ -1670,11 +1686,42 @@ local function getEventKind(object)
 end
 --
 
-local function hasEventAncestor(object)
+-- descarta jugadores / personajes
+local function isIgnoredEventObject(object)
+    local model = object:IsA("Model")
+        and object
+        or object:FindFirstAncestorWhichIsA("Model")
+
+    while model do
+        if model:FindFirstChildOfClass("Humanoid") then
+            return true
+        end
+
+        model = model:FindFirstAncestorWhichIsA("Model")
+    end
+
+    return false
+end
+--
+
+-- si un Model contiene otros Models que tambien coinciden, el contenedor
+-- se ignora y se usan los hijos (asi salen las 3 plantas y no solo 1)
+local function hasMatchingDescendantModel(object, kind, any)
+    for _, d in ipairs(object:GetDescendants()) do
+        if d:IsA("Model") and getEventKind(d, any) == kind then
+            return true
+        end
+    end
+
+    return false
+end
+--
+
+local function hasMatchingModelAncestor(object, kind, any)
     local parent = object.Parent
 
     while parent and parent ~= Workspace do
-        if getEventKind(parent) then
+        if parent:IsA("Model") and getEventKind(parent, any) == kind then
             return true
         end
 
@@ -1685,34 +1732,55 @@ local function hasEventAncestor(object)
 end
 --
 
--- busca en todo el Workspace (menos los jugadores y la camara)
-local function findEventObjects()
-    local list = {}
-    local playersFolder = Workspace:FindFirstChild("Players")
+local function classifyEventObject(object, any)
+    local kind = getEventKind(object, any)
 
-    for _, child in ipairs(Workspace:GetChildren()) do
-        if child ~= playersFolder
-            and child ~= Workspace.CurrentCamera
-            and child ~= LocalPlayer.Character
-            and not child:IsA("Terrain") then
-            local candidates = child:GetDescendants()
-            candidates[#candidates + 1] = child
-
-            for _, object in ipairs(candidates) do
-                local kind = getEventKind(object)
-
-]==])
-print("Parte 5 de 9 guardada")
--- BODY LOCK: parte 6 de 9 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
-                if kind and not hasEventAncestor(object) then
-                    list[#list + 1] = {Object = object, Kind = kind}
-                end
-            end
-        end
+    if not kind or isIgnoredEventObject(object) then
+        return nil
     end
 
-    return list
+    if object:IsA("BasePart") then
+        if hasMatchingModelAncestor(object, kind, any) then
+            return nil
+        end
+    elseif hasMatchingDescendantModel(object, kind, any) then
+        return nil
+    end
+
+    return kind
+end
+--
+
+-- regalos de partida: muchos se recogen con ProximityPrompt
+local function promptMatches(prompt, keywords)
+    local text = prompt.ActionText .. " " .. prompt.ObjectText .. " "
+        .. prompt.Name .. " "
+        .. (prompt.Parent and prompt.Parent.Name or "")
+
+    return eventNameMatches(text, keywords)
+end
+--
+
+local function getPromptTarget(prompt)
+    local part = prompt.Parent
+
+    if part and part:IsA("Attachment") then
+        part = part.Parent
+    end
+
+    local model = prompt:FindFirstAncestorWhichIsA("Model")
+
+    if model
+        and not model:FindFirstChildOfClass("Humanoid")
+        and #model:GetDescendants() <= 80 then
+        return model
+    end
+
+    if part and part:IsA("BasePart") then
+        return part
+    end
+
+    return nil
 end
 --
 
@@ -1730,6 +1798,117 @@ local function getEventRoot(object)
         or object:FindFirstChildWhichIsA("BasePart", true)
 end
 --
+
+-- radio real: atributo, valor o parte llamada range/radius/aura/zone...
+local function getRealRadius(object, root)
+    for _, inst in ipairs({object, root}) do
+        for name, value in pairs(inst:GetAttributes()) do
+            if type(value) == "number"
+                and eventNameMatches(name, RangeKeywords) then
+                return value, "atributo " .. name
+            end
+        end
+    end
+
+    for _, d in ipairs(object:GetDescendants()) do
+        if (d:IsA("NumberValue") or d:IsA("IntValue"))
+            and eventNameMatches(d.Name, RangeKeywords) then
+            return d.Value, "valor " .. d.Name
+        end
+
+        if d:IsA("BasePart")
+            and eventNameMatches(d.Name, RangeKeywords) then
+            return math.max(d.Size.X, d.Size.Z) / 2, "parte " .. d.Name
+        end
+    end
+
+    return nil
+end
+--
+
+-- escaneo en trozos: cede el hilo cada ScanChunk objetos para no dar lag
+local function scanEventObjects()
+    local list = {}
+    local seen = {}
+    local playersFolder = Workspace:FindFirstChild("Players")
+    local camera = Workspace.CurrentCamera
+    local count = 0
+
+    local function add(object, kind)
+        if not seen[object] then
+            seen[object] = true
+            list[#list + 1] = {Object = object, Kind = kind}
+        end
+    end
+
+    local function consider(object)
+        if object:IsA("ProximityPrompt") then
+            if EventSettings.Gifts
+                and promptMatches(object, EventSettings.GiftKeywords) then
+                local target = getPromptTarget(object)
+
+                if target then
+                    add(target, "Gift")
+                end
+            end
+
+            return
+        end
+
+        local kind = classifyEventObject(object, false)
+
+        if kind then
+            add(object, kind)
+        end
+    end
+
+    for _, child in ipairs(Workspace:GetChildren()) do
+        if child ~= playersFolder
+            and child ~= camera
+            and child ~= LocalPlayer.Character
+            and not child:IsA("Terrain") then
+            pcall(consider, child)
+
+            for _, object in ipairs(child:GetDescendants()) do
+                count += 1
+
+                if count % EventSettings.ScanChunk == 0 then
+                    task.wait()
+                end
+
+                if object.Parent then
+                    pcall(consider, object)
+                end
+            end
+        end
+    end
+
+    -- quita duplicados anidados (ej. prompt dentro de un modelo ya detectado)
+    local final = {}
+
+    for _, a in ipairs(list) do
+        local nested = false
+
+        for _, b in ipairs(list) do
+            if a ~= b
+                and a.Kind == b.Kind
+                and a.Object:IsDescendantOf(b.Object) then
+                nested = true
+                break
+            end
+        end
+
+        if not nested then
+            final[#final + 1] = a
+        end
+    end
+
+    return final
+end
+]==])
+print("Parte 6 de 11 guardada")
+-- BODY LOCK: parte 7 de 11 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 local function getEventHolder()
     if EventHolder and EventHolder.Parent then
@@ -1791,6 +1970,15 @@ local function clearEventESP()
 end
 --
 
+local function getRingRadius(data)
+    if EventSettings.AutoRadius and data.RealRadius then
+        return data.RealRadius
+    end
+
+    return EventSettings.PlantRadius
+end
+--
+
 local function ensureEventESP(object, kind)
     local root = getEventRoot(object)
 
@@ -1843,10 +2031,12 @@ local function ensureEventESP(object, kind)
     label.Text = ""
     label.Parent = billboard
 
-    -- circulo plano en el suelo (solo plantas de Azure)
     local ring = nil
+    local realRadius, radiusSource = nil, nil
 
     if kind == "Plant" then
+        realRadius, radiusSource = getRealRadius(object, root)
+
         ring = Instance.new("CylinderHandleAdornment")
         ring.Name = "AzureRange"
         ring.Adornee = root
@@ -1854,12 +2044,9 @@ local function ensureEventESP(object, kind)
         ring.ZIndex = 1
         ring.Height = 0.15
         ring.Color3 = color
-        ring.Radius = EventSettings.PlantRadius
-        ring.InnerRadius = math.max(
-            EventSettings.PlantRadius - EventSettings.RingThickness,
-            0
-        )
         ring.Transparency = 0.2
+        ring.InnerRadius = 0
+        ring.Radius = realRadius or EventSettings.PlantRadius
         ring.Parent = holder
     end
 
@@ -1870,6 +2057,8 @@ local function ensureEventESP(object, kind)
         Ring = ring,
         Root = root,
         Kind = kind,
+        RealRadius = realRadius,
+        RadiusSource = radiusSource,
     }
 
     EventObjects[object] = data
@@ -1891,6 +2080,13 @@ local function updateEventESP(object, data, myRoot)
 
     local text = EventLabels[data.Kind]
 
+    if data.Kind == "Plant" then
+        local radius = getRingRadius(data)
+        text = text .. (data.RealRadius and EventSettings.AutoRadius
+            and " (real " or " (manual ")
+            .. math.floor(radius * 10 + 0.5) / 10 .. ")"
+    end
+
     if EventSettings.ShowDistance and myRoot then
         local distance = math.floor(
             (data.Root.Position - myRoot.Position).Magnitude
@@ -1906,7 +2102,19 @@ local function updateEventESP(object, data, myRoot)
     if ring then
         ring.Color3 = color
 
-        -- queda pegado al suelo y sin inclinarse con la planta
+        local radius = getRingRadius(data)
+
+        if ring.Radius ~= radius then
+            ring.InnerRadius = 0
+            ring.Radius = radius
+        end
+
+        local inner = math.max(radius - EventSettings.RingThickness, 0)
+
+        if ring.InnerRadius ~= inner then
+            ring.InnerRadius = inner
+        end
+
         local root = data.Root
         local ground = Vector3.new(
             root.Position.X,
@@ -1920,19 +2128,27 @@ local function updateEventESP(object, data, myRoot)
 end
 --
 
-local function scanEventESP()
+-- refresco liviano: usa el resultado guardado del ultimo escaneo
+local function applyEventESP()
     local character = LocalPlayer.Character
     local myRoot = character
         and character:FindFirstChild("HumanoidRootPart")
 
     local alive = {}
 
-    for _, item in ipairs(findEventObjects()) do
-        local data = ensureEventESP(item.Object, item.Kind)
+    for _, item in ipairs(EventCache) do
+        local object = item.Object
+        local enabled = item.Kind == "Plant"
+            and EventSettings.Plants
+            or item.Kind == "Gift" and EventSettings.Gifts
 
-        if data then
-            alive[item.Object] = true
-            updateEventESP(item.Object, data, myRoot)
+        if enabled and object.Parent then
+            local data = ensureEventESP(object, item.Kind)
+
+            if data then
+                alive[object] = true
+                updateEventESP(object, data, myRoot)
+            end
         end
     end
 
@@ -1945,27 +2161,197 @@ end
 --
 
 local function refreshEventESP()
+    -- al cambiar un toggle se fuerza un escaneo nuevo
+    EventForceScan = true
+
     if EventESPRunning then
         return
     end
 
     if not (EventSettings.Plants or EventSettings.Gifts) then
         clearEventESP()
+        EventCache = {}
         return
     end
 
     EventESPRunning = true
 
     task.spawn(function()
+        local lastScan = -math.huge
+
         while EventSettings.Plants or EventSettings.Gifts do
-            pcall(scanEventESP)
-            task.wait(EventSettings.ScanRate)
+            if EventForceScan
+                or os.clock() - lastScan >= EventSettings.ScanRate then
+                EventForceScan = false
+
+                local ok, list = pcall(scanEventObjects)
+
+                if ok and list then
+                    EventCache = list
+                end
+
+                lastScan = os.clock()
+            end
+
+            pcall(applyEventESP)
+            task.wait(EventSettings.UpdateRate)
         end
 
         EventESPRunning = false
+        EventCache = {}
         clearEventESP()
     end)
 end
+--
+
+-- palabras extra separadas por coma (ej: "vine, thorn")
+local function setExtraKeywords(kind, text)
+    local base = kind == "Plant" and BasePlantKeywords or BaseGiftKeywords
+    local list = table.clone(base)
+
+    for word in string.gmatch(string.lower(text or ""), "[^,]+") do
+        word = string.match(word, "^%s*(.-)%s*$")
+
+        if word ~= "" then
+            list[#list + 1] = word
+        end
+    end
+
+    if kind == "Plant" then
+        EventSettings.PlantKeywords = list
+    else
+        EventSettings.GiftKeywords = list
+    end
+
+    EventForceScan = true
+end
+--
+
+-- DEBUG: muestra que coincide, que se descarta y el radio real encontrado
+local function dumpEvents()
+    task.spawn(function()
+        print("===== DEBUG EVENTOS =====")
+
+        local map = Workspace:FindFirstChild("Map")
+
+        if map then
+            local names = {}
+
+            for _, child in ipairs(map:GetChildren()) do
+                names[#names + 1] = child.Name .. "(" .. child.ClassName .. ")"
+            end
+
+            print("Hijos de Map:", table.concat(names, ", "))
+        end
+
+        print("Palabras planta:", table.concat(EventSettings.PlantKeywords, ", "))
+        print("Palabras regalo:", table.concat(EventSettings.GiftKeywords, ", "))
+
+        local playersFolder = Workspace:FindFirstChild("Players")
+        local shown = 0
+        local count = 0
+
+        for _, object in ipairs(Workspace:GetDescendants()) do
+            count += 1
+
+            if count % 1500 == 0 then
+                task.wait()
+            end
+
+            if not (playersFolder and object:IsDescendantOf(playersFolder)) then
+                local ok, kind, tag, extra = pcall(function()
+                    if object:IsA("ProximityPrompt") then
+                        if promptMatches(object, EventSettings.GiftKeywords) then
+                            return "Gift", "PROMPT",
+                                " texto=" .. object.ActionText
+                                .. "/" .. object.ObjectText
+                        end
+
+                        return nil
+                    end
+
+                    local raw = getEventKind(object, true)
+
+                    if not raw then
+                        return nil
+                    end
+
+                    local accepted = classifyEventObject(object, true)
+                    local info = ""
+
+                    if accepted == "Plant" then
+                        local r, src = getRealRadius(object, getEventRoot(object))
+
+                        info = r
+                            and (" radio=" .. r .. " (" .. src .. ")")
+                            or " radio=no encontrado"
+                    end
+
+                    return raw, accepted and "OK" or "descartado", info
+                end)
+
+                if ok and kind then
+                    shown += 1
+
+                    if shown <= 200 then
+                        print(kind, tag, object.ClassName,
+                            object:GetFullName() .. (extra or ""))
+                    end
+                end
+            end
+        end
+
+        print("Total coincidencias:", shown, "(maximo 200 en pantalla)")
+        print("Detectadas por el ESP ahora:", #EventCache)
+        print("=========================")
+    end)
+end
+--
+
+-- MEDIR: parate donde empieza el efecto y mide hasta la planta mas cercana
+local function measurePlantRange()
+    local character = LocalPlayer.Character
+    local myRoot = character
+        and character:FindFirstChild("HumanoidRootPart")
+
+    if not myRoot then
+        return nil
+    end
+
+    local best, bestDistance = nil, nil
+
+    for _, item in ipairs(EventCache) do
+        if item.Kind == "Plant" and item.Object.Parent then
+            local root = getEventRoot(item.Object)
+
+            if root then
+                local distance = (flatVector(root.Position)
+                    - flatVector(myRoot.Position)).Magnitude
+
+                if not bestDistance or distance < bestDistance then
+                    bestDistance = distance
+                    best = item.Object
+                end
+            end
+        end
+    end
+
+    if not bestDistance then
+        NotifyFn("No hay plantas detectadas. Activa 'Rango plantas' primero.")
+        return nil
+    end
+
+    bestDistance = math.floor(bestDistance * 10 + 0.5) / 10
+
+    print("MEDIDA planta mas cercana:", best:GetFullName(), bestDistance, "studs")
+    NotifyFn("Distancia a la planta mas cercana: " .. bestDistance .. " studs")
+
+    return bestDistance
+end
+]==])
+print("Parte 7 de 11 guardada")
+-- BODY LOCK: parte 8 de 11 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 --==================================================
 -- ESTAMINA (MODULO SPRINTING DEL JUEGO)
@@ -2043,8 +2429,8 @@ local function staminaStep()
 
     if StaminaSettings.Custom then
 ]==])
-print("Parte 6 de 9 guardada")
--- BODY LOCK: parte 7 de 9 (pegar y ejecutar en orden)
+print("Parte 8 de 11 guardada")
+-- BODY LOCK: parte 9 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
         module.MaxStamina = StaminaSettings.Max
         module.StaminaLoss = StaminaSettings.Loss
@@ -2143,7 +2529,7 @@ local function printDebug()
     end
 
     for name, value in pairs(LocalPlayer:GetAttributes()) do
-print("Atributo jugador:", name, value)
+        print("Atributo jugador:", name, value)
     end
 
     local playersFolder = Workspace:FindFirstChild("Players")
@@ -2384,8 +2770,8 @@ NotifyFn = function(text, title)
     end
 
 ]==])
-print("Parte 7 de 9 guardada")
--- BODY LOCK: parte 8 de 9 (pegar y ejecutar en orden)
+print("Parte 9 de 11 guardada")
+-- BODY LOCK: parte 10 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
     Library:Notify({
         Title = title,
@@ -2397,7 +2783,7 @@ end
 
 local Window = Library:CreateWindow({
     Title = "BODY LOCK",
-    Footer = "V0.9 | Chance",
+    Footer = "V1.0 | Chance",
     ToggleKeybind = Enum.KeyCode.RightControl,
     Center = true,
     AutoShow = true,
@@ -2615,7 +3001,7 @@ ESPMain:AddButton({
 
 ESPMain:AddToggle("ESPPlants", {
     Text = "Rango plantas de Azure",
-    Tooltip = "Dibuja un circulo en el suelo alrededor de cada planta.",
+    Tooltip = "Circulo en el suelo. Detecta las plantas del lobby y de la partida.",
     Default = false,
 
     Callback = function(Value)
@@ -2626,12 +3012,101 @@ ESPMain:AddToggle("ESPPlants", {
 
 ESPMain:AddToggle("ESPGifts", {
     Text = "Mostrar Regalos",
-    Tooltip = "Resalta los regalos de Navidad que aparecen en el mapa.",
+    Tooltip = "Regalos del lobby y de la partida (por nombre o por ProximityPrompt).",
     Default = false,
 
     Callback = function(Value)
         EventSettings.Gifts = Value
         refreshEventESP()
+    end,
+})
+
+ESPMain:AddToggle("EventAutoRadius", {
+    Text = "Radio automatico (real)",
+    Tooltip = "Usa el radio que encuentre en la planta. Si no hay, usa el manual.",
+    Default = true,
+
+    Callback = function(Value)
+        EventSettings.AutoRadius = Value
+    end,
+})
+
+ESPMain:AddSlider("EventPlantRadius", {
+    Text = "Radio manual plantas (studs)",
+    Default = EventSettings.PlantRadius,
+    Min = 5,
+    Max = 150,
+    Rounding = 1,
+
+    Callback = function(Value)
+        EventSettings.PlantRadius = Value
+    end,
+})
+
+ESPMain:AddSlider("EventScanRate", {
+    Text = "Intervalo de escaneo (s)",
+    Tooltip = "Mas alto = menos lag. 6 es un buen punto de partida.",
+    Default = EventSettings.ScanRate,
+    Min = 2,
+    Max = 30,
+    Rounding = 0,
+
+    Callback = function(Value)
+        EventSettings.ScanRate = Value
+    end,
+})
+
+ESPMain:AddInput("EventPlantWords", {
+    Text = "Palabras extra (plantas)",
+    Default = "",
+    Placeholder = "ej: vine, thorn",
+    Finished = true,
+
+    Callback = function(Value)
+        setExtraKeywords("Plant", Value)
+    end,
+})
+
+ESPMain:AddInput("EventGiftWords", {
+    Text = "Palabras extra (regalos)",
+    Default = "",
+    Placeholder = "ej: box, candy",
+    Finished = true,
+
+    Callback = function(Value)
+        setExtraKeywords("Gift", Value)
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Eventos (consola)",
+
+    Func = function()
+        dumpEvents()
+
+        NotifyFn("Eventos enviados a la consola.")
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Medir distancia a planta",
+
+    Func = function()
+        local distance = measurePlantRange()
+
+        if distance then
+            -- guarda la medida como radio manual y desactiva el automatico
+            pcall(function()
+                Library.Options.EventPlantRadius:SetValue(distance)
+            end)
+
+            pcall(function()
+                Library.Toggles.EventAutoRadius:SetValue(false)
+            end)
+
+            EventSettings.PlantRadius = distance
+            EventSettings.AutoRadius = false
+        end
     end,
 })
 
@@ -2662,6 +3137,7 @@ ESPInfo:AddToggle("ESPShowDistance", {
         ESPSettings.ShowDistance = Value
         GenSettings.ShowDistance = Value
         ItemSettings.ShowDistance = Value
+        EventSettings.ShowDistance = Value
     end,
 })
 
@@ -2674,6 +3150,7 @@ ESPStyle:AddToggle("ESPHighlight", {
         ESPSettings.Highlight = Value
         GenSettings.Highlight = Value
         ItemSettings.Highlight = Value
+        EventSettings.Highlight = Value
     end,
 })
 
@@ -2688,6 +3165,7 @@ ESPStyle:AddSlider("ESPTextSize", {
         ESPSettings.TextSize = Value
         GenSettings.TextSize = Value
         ItemSettings.TextSize = Value
+        EventSettings.TextSize = Value
     end,
 })
 
@@ -2725,8 +3203,8 @@ pcall(function()
 end)
 
 ]==])
-print("Parte 8 de 9 guardada")
--- BODY LOCK: parte 9 de 9 (pegar y ejecutar en orden)
+print("Parte 10 de 11 guardada")
+-- BODY LOCK: parte 11 de 11 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 pcall(function()
     ESPStyle:AddLabel("Generador 50%"):AddColorPicker("ESPGenMidColor", {
@@ -3060,9 +3538,9 @@ if not addonsOk then
     warn("[BODY LOCK] Temas/configs no disponibles:", addonsErr)
 end
 
-print("BODY LOCK V0.9 cargado.")
+print("BODY LOCK V1.0 cargado.")
 
-NotifyFn("V0.9 cargado correctamente.")
+NotifyFn("V1.0 cargado correctamente.")
 ]==])
 
 local fn, err = loadstring(readfile("BodyLock.lua"))
