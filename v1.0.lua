@@ -1,3 +1,5 @@
+-- BODY LOCK: parte 1 de 9 (pegar y ejecutar en orden)
+writefile("BodyLock.lua", [==[
 --==================================================
 -- BODY LOCK + AIMLOCK + ESP (CHANCE) V0.9
 -- Gira el cuerpo hacia el killer mas cercano en tiempo real
@@ -335,6 +337,10 @@ local function lockStep()
     if snap then
         predicted = killerRoot.Position
     end
+]==])
+print("Parte 1 de 9 guardada")
+-- BODY LOCK: parte 2 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
     local flatTarget = Vector3.new(
         predicted.X,
@@ -672,6 +678,10 @@ local function getESPInfo(model)
         role = readRoleValue(player)
     end
 
+]==])
+print("Parte 2 de 9 guardada")
+-- BODY LOCK: parte 3 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
     if not role
         and player
         and model.Name ~= player.Name
@@ -1009,6 +1019,10 @@ local function findGenerators()
     -- sin carpeta Ingame = lobby, no se muestra nada
     if not ingame then
         return list
+]==])
+print("Parte 3 de 9 guardada")
+-- BODY LOCK: parte 4 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
     end
 
     for _, object in ipairs(ingame:GetDescendants()) do
@@ -1346,6 +1360,10 @@ local function isInItemLocations(object, stopAt)
     return false
 end
 --
+]==])
+print("Parte 4 de 9 guardada")
+-- BODY LOCK: parte 5 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 local function findItems()
     local list = {}
@@ -1584,6 +1602,372 @@ local function dumpItems()
 end
 
 --==================================================
+-- ESP PLANTAS DE AZURE + REGALOS (NAVIDAD)
+--==================================================
+
+local EventESPRunning = false
+local EventObjects = {}
+local EventHolder = nil
+
+local EventSettings = {
+    Plants = false,
+    Gifts = false,
+
+    -- radio del circulo de las plantas, en studs
+    PlantRadius = 25,
+    RingThickness = 0.6,
+
+    ShowDistance = true,
+    Highlight = true,
+    TextSize = 12,
+    ScanRate = 2,
+
+    PlantColor = Color3.fromRGB(180, 80, 255),
+    GiftColor = Color3.fromRGB(255, 215, 60),
+
+    -- palabras que se buscan en el nombre de los objetos
+    PlantKeywords = {"seeker", "bulb", "stigmat", "bloom", "plant"},
+    GiftKeywords = {"gift", "present", "regalo"},
+}
+
+local EventLabels = {
+    Plant = "Planta de Azure",
+    Gift = "Regalo",
+}
+
+local function eventNameMatches(name, keywords)
+    name = string.lower(name)
+
+    for _, keyword in ipairs(keywords) do
+        if string.find(name, keyword, 1, true) then
+            return true
+        end
+    end
+
+    return false
+end
+--
+
+-- devuelve "Plant", "Gift" o nil
+local function getEventKind(object)
+    if not (object:IsA("Model")
+        or object:IsA("BasePart")
+        or object:IsA("Tool")) then
+        return nil
+    end
+
+    if EventSettings.Plants
+        and eventNameMatches(object.Name, EventSettings.PlantKeywords) then
+        return "Plant"
+    end
+
+    if EventSettings.Gifts
+        and eventNameMatches(object.Name, EventSettings.GiftKeywords) then
+        return "Gift"
+    end
+
+    return nil
+end
+--
+
+local function hasEventAncestor(object)
+    local parent = object.Parent
+
+    while parent and parent ~= Workspace do
+        if getEventKind(parent) then
+            return true
+        end
+
+        parent = parent.Parent
+    end
+
+    return false
+end
+--
+
+-- busca en todo el Workspace (menos los jugadores y la camara)
+local function findEventObjects()
+    local list = {}
+    local playersFolder = Workspace:FindFirstChild("Players")
+
+    for _, child in ipairs(Workspace:GetChildren()) do
+        if child ~= playersFolder
+            and child ~= Workspace.CurrentCamera
+            and child ~= LocalPlayer.Character
+            and not child:IsA("Terrain") then
+            local candidates = child:GetDescendants()
+            candidates[#candidates + 1] = child
+
+            for _, object in ipairs(candidates) do
+                local kind = getEventKind(object)
+
+]==])
+print("Parte 5 de 9 guardada")
+-- BODY LOCK: parte 6 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
+                if kind and not hasEventAncestor(object) then
+                    list[#list + 1] = {Object = object, Kind = kind}
+                end
+            end
+        end
+    end
+
+    return list
+end
+--
+
+local function getEventRoot(object)
+    if object:IsA("BasePart") then
+        return object
+    end
+
+    if object:IsA("Tool") then
+        return object:FindFirstChild("Handle")
+            or object:FindFirstChildWhichIsA("BasePart", true)
+    end
+
+    return object.PrimaryPart
+        or object:FindFirstChildWhichIsA("BasePart", true)
+end
+--
+
+local function getEventHolder()
+    if EventHolder and EventHolder.Parent then
+        return EventHolder
+    end
+
+    local folder = Instance.new("Folder")
+    folder.Name = "BodyLockEventESP"
+
+    local parented = pcall(function()
+        folder.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+    end)
+
+    if not parented or not folder.Parent then
+        folder.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+
+    EventHolder = folder
+
+    return folder
+end
+--
+
+local function getGroundY(object, root)
+    if object:IsA("Model") then
+        local ok, cf, size = pcall(function()
+            return object:GetBoundingBox()
+        end)
+
+        if ok and cf then
+            return cf.Position.Y - size.Y / 2
+        end
+    end
+
+    return root.Position.Y - root.Size.Y / 2
+end
+--
+
+local function removeEventESP(object)
+    local data = EventObjects[object]
+
+    if data then
+        pcall(function() data.Highlight:Destroy() end)
+        pcall(function() data.Billboard:Destroy() end)
+
+        if data.Ring then
+            pcall(function() data.Ring:Destroy() end)
+        end
+
+        EventObjects[object] = nil
+    end
+end
+--
+
+local function clearEventESP()
+    for object in pairs(EventObjects) do
+        removeEventESP(object)
+    end
+end
+--
+
+local function ensureEventESP(object, kind)
+    local root = getEventRoot(object)
+
+    if not root then
+        return nil
+    end
+
+    local data = EventObjects[object]
+
+    if data and data.Root == root and data.Kind == kind then
+        return data
+    end
+
+    if data then
+        removeEventESP(object)
+    end
+
+    local holder = getEventHolder()
+
+    local color = kind == "Plant"
+        and EventSettings.PlantColor
+        or EventSettings.GiftColor
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "EventESPHighlight"
+    highlight.FillColor = color
+    highlight.FillTransparency = 0.6
+    highlight.OutlineColor = color
+    highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Adornee = object:IsA("Tool") and root or object
+    highlight.Parent = holder
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "EventESPLabel"
+    billboard.Adornee = root
+    billboard.AlwaysOnTop = true
+    billboard.Size = UDim2.fromOffset(180, 44)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.MaxDistance = math.huge
+    billboard.Parent = holder
+
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = EventSettings.TextSize
+    label.TextColor3 = color
+    label.TextStrokeTransparency = 0.4
+    label.Text = ""
+    label.Parent = billboard
+
+    -- circulo plano en el suelo (solo plantas de Azure)
+    local ring = nil
+
+    if kind == "Plant" then
+        ring = Instance.new("CylinderHandleAdornment")
+        ring.Name = "AzureRange"
+        ring.Adornee = root
+        ring.AlwaysOnTop = true
+        ring.ZIndex = 1
+        ring.Height = 0.15
+        ring.Color3 = color
+        ring.Radius = EventSettings.PlantRadius
+        ring.InnerRadius = math.max(
+            EventSettings.PlantRadius - EventSettings.RingThickness,
+            0
+        )
+        ring.Transparency = 0.2
+        ring.Parent = holder
+    end
+
+    data = {
+        Highlight = highlight,
+        Billboard = billboard,
+        Label = label,
+        Ring = ring,
+        Root = root,
+        Kind = kind,
+    }
+
+    EventObjects[object] = data
+
+    return data
+end
+--
+
+local function updateEventESP(object, data, myRoot)
+    local color = data.Kind == "Plant"
+        and EventSettings.PlantColor
+        or EventSettings.GiftColor
+
+    data.Highlight.FillColor = color
+    data.Highlight.OutlineColor = color
+    data.Highlight.Enabled = EventSettings.Highlight
+    data.Label.TextColor3 = color
+    data.Label.TextSize = EventSettings.TextSize
+
+    local text = EventLabels[data.Kind]
+
+    if EventSettings.ShowDistance and myRoot then
+        local distance = math.floor(
+            (data.Root.Position - myRoot.Position).Magnitude
+        )
+
+        text = text .. "\n[" .. distance .. "m]"
+    end
+
+    data.Label.Text = text
+
+    local ring = data.Ring
+
+    if ring then
+        ring.Color3 = color
+
+        -- queda pegado al suelo y sin inclinarse con la planta
+        local root = data.Root
+        local ground = Vector3.new(
+            root.Position.X,
+            getGroundY(object, root) + 0.1,
+            root.Position.Z
+        )
+
+        ring.CFrame = root.CFrame:ToObjectSpace(CFrame.new(ground))
+            * CFrame.Angles(math.rad(90), 0, 0)
+    end
+end
+--
+
+local function scanEventESP()
+    local character = LocalPlayer.Character
+    local myRoot = character
+        and character:FindFirstChild("HumanoidRootPart")
+
+    local alive = {}
+
+    for _, item in ipairs(findEventObjects()) do
+        local data = ensureEventESP(item.Object, item.Kind)
+
+        if data then
+            alive[item.Object] = true
+            updateEventESP(item.Object, data, myRoot)
+        end
+    end
+
+    for object in pairs(EventObjects) do
+        if not alive[object] or not object.Parent then
+            removeEventESP(object)
+        end
+    end
+end
+--
+
+local function refreshEventESP()
+    if EventESPRunning then
+        return
+    end
+
+    if not (EventSettings.Plants or EventSettings.Gifts) then
+        clearEventESP()
+        return
+    end
+
+    EventESPRunning = true
+
+    task.spawn(function()
+        while EventSettings.Plants or EventSettings.Gifts do
+            pcall(scanEventESP)
+            task.wait(EventSettings.ScanRate)
+        end
+
+        EventESPRunning = false
+        clearEventESP()
+    end)
+end
+
+--==================================================
 -- ESTAMINA (MODULO SPRINTING DEL JUEGO)
 --==================================================
 
@@ -1658,6 +2042,10 @@ local function staminaStep()
     end
 
     if StaminaSettings.Custom then
+]==])
+print("Parte 6 de 9 guardada")
+-- BODY LOCK: parte 7 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
         module.MaxStamina = StaminaSettings.Max
         module.StaminaLoss = StaminaSettings.Loss
         module.StaminaGain = StaminaSettings.Gain
@@ -1995,6 +2383,10 @@ NotifyFn = function(text, title)
         end
     end
 
+]==])
+print("Parte 7 de 9 guardada")
+-- BODY LOCK: parte 8 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
     Library:Notify({
         Title = title,
         Description = text,
@@ -2221,6 +2613,28 @@ ESPMain:AddButton({
     end,
 })
 
+ESPMain:AddToggle("ESPPlants", {
+    Text = "Rango plantas de Azure",
+    Tooltip = "Dibuja un circulo en el suelo alrededor de cada planta.",
+    Default = false,
+
+    Callback = function(Value)
+        EventSettings.Plants = Value
+        refreshEventESP()
+    end,
+})
+
+ESPMain:AddToggle("ESPGifts", {
+    Text = "Mostrar Regalos",
+    Tooltip = "Resalta los regalos de Navidad que aparecen en el mapa.",
+    Default = false,
+
+    Callback = function(Value)
+        EventSettings.Gifts = Value
+        refreshEventESP()
+    end,
+})
+
 ESPInfo:AddToggle("ESPShowRole", {
     Text = "Rol",
     Tooltip = "Personaje del jugador (Chance, Slasher, etc.).",
@@ -2310,6 +2724,10 @@ pcall(function()
     })
 end)
 
+]==])
+print("Parte 8 de 9 guardada")
+-- BODY LOCK: parte 9 de 9 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 pcall(function()
     ESPStyle:AddLabel("Generador 50%"):AddColorPicker("ESPGenMidColor", {
         Default = GenSettings.MidColor,
@@ -2350,6 +2768,28 @@ pcall(function()
 
         Callback = function(Value)
             ItemSettings.ColaColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Planta Azure"):AddColorPicker("ESPPlantColor", {
+        Default = EventSettings.PlantColor,
+        Title = "Color Planta Azure",
+
+        Callback = function(Value)
+            EventSettings.PlantColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Regalo"):AddColorPicker("ESPGiftColor", {
+        Default = EventSettings.GiftColor,
+        Title = "Color Regalo",
+
+        Callback = function(Value)
+            EventSettings.GiftColor = Value
         end,
     })
 end)
@@ -2623,3 +3063,11 @@ end
 print("BODY LOCK V0.9 cargado.")
 
 NotifyFn("V0.9 cargado correctamente.")
+]==])
+
+local fn, err = loadstring(readfile("BodyLock.lua"))
+if fn then
+    fn()
+else
+    warn("BODY LOCK error:", err)
+end
