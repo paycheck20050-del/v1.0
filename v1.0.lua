@@ -1,8 +1,8 @@
--- BODY LOCK V1.1: parte 1 de 17 (pegar y ejecutar en orden)
-writefile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 1 de 17 (pegar y ejecutar en orden)
+writefile("NightfallHub.lua", [==[
 --==================================================
--- BODY LOCK + AIMLOCK + ESP (CHANCE) V1.1
--- Gira el cuerpo hacia el killer mas cercano en tiempo real
+-- NIGHTFALL HUB v0.1 (Forsaken)
+-- Survivors | Killers | ESP | Estamina
 --==================================================
 
 local Players = game:GetService("Players")
@@ -320,8 +320,8 @@ local function lockStep()
     end
 ]==])
 print("Parte 1 de 17 guardada")
--- BODY LOCK V1.1: parte 2 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 2 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
     if not isChance(character) then
         humanoid.AutoRotate = true
@@ -644,8 +644,8 @@ local ESPSettings = {
 }
 ]==])
 print("Parte 2 de 17 guardada")
--- BODY LOCK V1.1: parte 3 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 3 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
 local RoleKeys = {
     "Character", "CharacterName", "Role",
@@ -963,8 +963,8 @@ local function getGeneratorProgress(model)
                 local bar = d:FindFirstChild("Bar", true)
 ]==])
 print("Parte 3 de 17 guardada")
--- BODY LOCK V1.1: parte 4 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 4 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
                 if bar and bar:IsA("GuiObject") then
                     return math.clamp(
@@ -1285,8 +1285,8 @@ end
 --==================================================
 ]==])
 print("Parte 4 de 17 guardada")
--- BODY LOCK V1.1: parte 5 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 5 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
 local ItemESPRunning = false
 local ItemObjects = {}
@@ -1606,8 +1606,8 @@ end
 --==================================================
 ]==])
 print("Parte 5 de 17 guardada")
--- BODY LOCK V1.1: parte 6 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 6 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
 local EventESPRunning = false
 local EventObjects = {}
@@ -1922,8 +1922,8 @@ local function expandEventObject(object, kind, any, depth)
     local parts = {}
 ]==])
 print("Parte 6 de 17 guardada")
--- BODY LOCK V1.1: parte 7 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 7 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
     for _, d in ipairs(descendants) do
         if getEventKind(d, any) == kind then
@@ -2240,8 +2240,8 @@ local function scanEventObjects(any, target)
             end
 ]==])
 print("Parte 7 de 17 guardada")
--- BODY LOCK V1.1: parte 8 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 8 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
             if not duplicate
                 and item.Kind == "Plant"
@@ -2557,8 +2557,8 @@ local function processEventQueue()
             local ok, list = pcall(scanEventObjects, false, object)
 ]==])
 print("Parte 8 de 17 guardada")
--- BODY LOCK V1.1: parte 9 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 9 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
             if ok and list then
                 mergeEventResults(list)
@@ -2877,8 +2877,8 @@ local function dumpEvents()
                         local folderKind = nameKind(object.Name, true)
 ]==])
 print("Parte 9 de 17 guardada")
--- BODY LOCK V1.1: parte 10 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 10 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
                         if folderKind then
                             return folderKind, "CARPETA",
@@ -3201,8 +3201,8 @@ local function setInfiniteStamina(value)
     end
 ]==])
 print("Parte 10 de 17 guardada")
--- BODY LOCK V1.1: parte 11 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
+-- NIGHTFALL HUB v0.1: parte 11 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
     refreshStamina()
 end
@@ -3285,7 +3285,7 @@ local success, Library = pcall(function()
 end)
 
 if not success or not Library then
-    warn("BODY LOCK: No se pudo cargar Obsidian.")
+    warn("NIGHTFALL HUB: No se pudo cargar Obsidian.")
     return
 end
 --
@@ -3469,7 +3469,7 @@ end
 --
 
 NotifyFn = function(text, title)
-    title = title or "BODY LOCK"
+    title = title or "NIGHTFALL HUB"
     text = tostring(text)
 
     if NotifySettings.Custom then
@@ -3488,17 +3488,132 @@ NotifyFn = function(text, title)
 end
 --
 
+-- datos del script (cambia aqui la version y el Discord)
+local ScriptInfo = {
+    Name = "NIGHTFALL HUB",
+    Version = "0.1",
+    Discord = "https://discord.gg/PON-TU-INVITACION",
+
+    -- Bug fixes (en ingles). Se agregan SOLO cuando un bug ya esta arreglado.
+    -- Ejemplo: "Fixed the camera drifting away from the character"
+    BugFixes = {},
+}
+
 local Window = Library:CreateWindow({
-    Title = "BODY LOCK",
-    Footer = "V1.1 | Chance + Killers",
+    Title = ScriptInfo.Name,
+    Footer = "v" .. ScriptInfo.Version .. " | Forsaken",
     ToggleKeybind = Enum.KeyCode.RightControl,
     Center = true,
     AutoShow = true,
     NotifySide = "Right",
 })
 
-local MainTab = Window:AddTab("Home", "home")
-local MainGroup = MainTab:AddLeftGroupbox("Body Lock")
+--==================================================
+-- PESTANA HOME
+--==================================================
+
+do
+    local HomeTab = Window:AddTab("Home", "home")
+
+    local AboutBox = HomeTab:AddLeftGroupbox(ScriptInfo.Name, "moon")
+
+    AboutBox:AddLabel("Bienvenido a " .. ScriptInfo.Name .. ".", true)
+    AboutBox:AddLabel("Version " .. ScriptInfo.Version .. " | Forsaken", true)
+    AboutBox:AddLabel("Survivors, Killers, ESP y Estamina en un solo menu.", true)
+
+    local DiscordBox = HomeTab:AddRightGroupbox("Discord", "message-circle")
+]==])
+print("Parte 11 de 17 guardada")
+-- NIGHTFALL HUB v0.1: parte 12 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
+
+    DiscordBox:AddLabel(
+        "Unete a nuestro Discord para noticias, eventos y soporte.",
+        true
+    )
+    DiscordBox:AddLabel(ScriptInfo.Discord, true)
+
+    DiscordBox:AddButton({
+        Text = "Copiar invitacion",
+
+        Func = function()
+            if setclipboard then
+                pcall(setclipboard, ScriptInfo.Discord)
+                NotifyFn("Invitacion de Discord copiada.")
+            else
+                NotifyFn("Tu executor no puede copiar. Copia el link a mano.")
+            end
+        end,
+    })
+end
+
+--==================================================
+-- PESTANA UPDATES
+--==================================================
+
+do
+    local UpdatesTab = Window:AddTab("Updates", "refresh-cw")
+
+    local NewBox = UpdatesTab:AddLeftGroupbox("Version " .. ScriptInfo.Version, "sparkles")
+
+    NewBox:AddLabel("Lanzamiento inicial de " .. ScriptInfo.Name .. ".", true)
+    NewBox:AddLabel("Survivors: Chance (Body Lock, Aimlock, One Shot automatico).", true)
+    NewBox:AddLabel("Killers: Killer Lock con boton flotante.", true)
+    NewBox:AddLabel("ESP: jugadores, generadores, items, plantas de Azure y regalos.", true)
+    NewBox:AddLabel("Estamina: infinita y personalizada.", true)
+
+    local NextBox = UpdatesTab:AddRightGroupbox("Proxima: v0.2", "clock")
+
+    NextBox:AddLabel("Cambio de idioma: English, Espanol y mas.", true)
+
+    local FixBox = UpdatesTab:AddRightGroupbox("Bug Fixes", "wrench")
+
+    if #ScriptInfo.BugFixes == 0 then
+        FixBox:AddLabel("No bug fixes yet. Fixed bugs will be listed here.", true)
+    else
+        for _, fix in ipairs(ScriptInfo.BugFixes) do
+            FixBox:AddLabel("- " .. fix, true)
+        end
+    end
+end
+
+--==================================================
+-- PESTANA SURVIVORS (secciones plegables)
+--==================================================
+
+do
+    local SurvivorsTab = Window:AddTab("Survivors", "users")
+
+    -- seccion cerrada por defecto: solo se ve el titulo y un interruptor.
+    -- al abrirla, las secciones de abajo bajan solas.
+    local function createFoldBox(name, icon, id)
+        local box = SurvivorsTab:AddLeftGroupbox(name, icon)
+
+        box:AddToggle(id, {
+            Text = "Mostrar opciones",
+            Default = false,
+            Callback = function() end,
+        })
+
+        local ok, depbox = pcall(function()
+            return box:AddDependencyBox()
+        end)
+
+        if not ok or not depbox then
+            return box, function() end
+        end
+
+        return depbox, function()
+            depbox:SetupDependencies({
+                {Library.Toggles[id], true},
+            })
+        end
+    end
+    --
+
+    -- CHANCE
+    local MainGroup, finishChance = createFoldBox("Chance", "user", "SurvivorOpenChance")
+
 
 MainGroup:AddToggle("BodyLock", {
     Text = "Body Lock (Chance)",
@@ -3519,10 +3634,6 @@ MainGroup:AddToggle("AimLock", {
         setAimLock(Value)
     end,
 })
-]==])
-print("Parte 11 de 17 guardada")
--- BODY LOCK V1.1: parte 12 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
 MainGroup:AddToggle("AutoOneShot", {
     Text = "Auto Body Lock (One Shot)",
@@ -3613,510 +3724,15 @@ MainGroup:AddButton({
     end,
 })
 
---==================================================
--- PESTANA ESP
---==================================================
+    finishChance()
 
-local ESPTab = Window:AddTab("ESP", "eye")
-local ESPMain = ESPTab:AddLeftGroupbox("ESP")
-local ESPInfo = ESPTab:AddRightGroupbox("Informacion")
-local ESPStyle = ESPTab:AddLeftGroupbox("Estilo")
+    -- GUEST 1337
+    local GuestGroup, finishGuest = createFoldBox("Guest 1337", "user", "SurvivorOpenGuest")
 
-ESPMain:AddToggle("ESPEnabled", {
-    Text = "Activar ESP",
-    Tooltip = "Funciona aparte del Body Lock y del Aimlock.",
-    Default = false,
+    GuestGroup:AddLabel("Proximamente: opciones para Guest 1337.", true)
 
-    Callback = function(Value)
-        setESP(Value)
-    end,
-})
-
-ESPMain:AddToggle("ESPKillers", {
-    Text = "Mostrar Killers",
-    Default = true,
-
-    Callback = function(Value)
-        ESPSettings.ShowKillers = Value
-    end,
-})
-
-ESPMain:AddToggle("ESPSurvivors", {
-    Text = "Mostrar Survivors",
-    Default = true,
-
-    Callback = function(Value)
-        ESPSettings.ShowSurvivors = Value
-    end,
-})
-
-ESPMain:AddToggle("ESPGenerators", {
-    Text = "Mostrar Generadores",
-    Tooltip = "Resalta los generadores y su progreso.",
-    Default = false,
-
-    Callback = function(Value)
-        setGenESP(Value)
-    end,
-})
-
-ESPMain:AddButton({
-    Text = "Debug Generadores (consola)",
-
-    Func = function()
-        dumpGenerators()
-
-        NotifyFn("Generadores enviados a la consola.")
-    end,
-})
-
-ESPMain:AddButton({
-    Text = "Debug Progreso (consola)",
-
-    Func = function()
-        dumpGenProgress()
-
-        NotifyFn("Progreso enviado a la consola.")
-    end,
-})
-
-ESPMain:AddToggle("ESPMedkits", {
-    Text = "Mostrar Botiquines",
-    Default = false,
-
-    Callback = function(Value)
-        ItemSettings.Medkit = Value
-        refreshItemESP()
-    end,
-})
-
-ESPMain:AddToggle("ESPColas", {
-    Text = "Mostrar Bloxy Colas",
-    Default = false,
-
-    Callback = function(Value)
-        ItemSettings.Cola = Value
-        refreshItemESP()
-    end,
-})
-
-ESPMain:AddButton({
-    Text = "Debug Items (consola)",
-
-    Func = function()
-        dumpItems()
-
-        NotifyFn("Items enviados a la consola.")
-    end,
-})
-
-ESPMain:AddToggle("ESPPlants", {
-    Text = "Rango plantas de Azure",
-    Tooltip = "Circulo en el suelo. Solo en partida (Map.Ingame).",
-    Default = false,
-
-    Callback = function(Value)
-        EventSettings.Plants = Value
-        refreshEventESP()
-    end,
-})
-
-ESPMain:AddToggle("ESPGifts", {
-    Text = "Mostrar Regalos",
-    Tooltip = "Regalos en partida (por nombre o por ProximityPrompt).",
-    Default = false,
-
-    Callback = function(Value)
-        EventSettings.Gifts = Value
-        refreshEventESP()
-    end,
-})
-
-ESPMain:AddToggle("EventAutoRadius", {
-    Text = "Radio automatico (real)",
-    Tooltip = "Usa el radio que encuentre en la planta. Si no hay, usa el manual.",
-    Default = true,
-
-    Callback = function(Value)
-        EventSettings.AutoRadius = Value
-    end,
-})
-
-ESPMain:AddToggle("EventStrictPlants", {
-    Text = "Filtro estricto de plantas",
-    Tooltip = "Solo plantas con prompt, hitbox, sensor o atributos. Si no sale ninguna, apagalo.",
-    Default = false,
-
-    Callback = function(Value)
-        EventSettings.StrictPlants = Value
-        EventForceScan = true
-    end,
-})
-
-ESPMain:AddSlider("EventPlantRadius", {
-    Text = "Radio manual plantas (studs)",
-    Default = EventSettings.PlantRadius,
-    Min = 5,
-    Max = 150,
-    Rounding = 1,
-
-    Callback = function(Value)
-        EventSettings.PlantRadius = Value
-    end,
-})
-
-ESPMain:AddSlider("EventScanRate", {
-    Text = "Intervalo de escaneo (s)",
-    Tooltip = "Escaneo de respaldo. Las plantas nuevas se detectan al instante por evento.",
-    Default = EventSettings.ScanRate,
-    Min = 2,
-    Max = 30,
-    Rounding = 0,
-
-    Callback = function(Value)
-        EventSettings.ScanRate = Value
-    end,
-})
-
-ESPMain:AddInput("EventPlantWords", {
-    Text = "Palabras extra (plantas)",
-    Default = "",
-    Placeholder = "ej: vine, thorn",
-    Finished = true,
-
-    Callback = function(Value)
-        setExtraKeywords("Plant", Value)
-    end,
-})
-
-ESPMain:AddInput("EventGiftWords", {
-    Text = "Palabras extra (regalos)",
-    Default = "",
-    Placeholder = "ej: box, candy",
-    Finished = true,
-
-    Callback = function(Value)
-        setExtraKeywords("Gift", Value)
-    end,
-})
-
-ESPMain:AddButton({
-    Text = "Debug Eventos (consola)",
-
-    Func = function()
-        dumpEvents()
-
-        NotifyFn("Eventos enviados a la consola.")
-    end,
-})
-
-ESPMain:AddButton({
-    Text = "Medir distancia a planta",
-
-    Func = function()
-        local distance = measurePlantRange()
-
-        if distance then
-            -- guarda la medida como radio manual y desactiva el automatico
-            pcall(function()
-                Library.Options.EventPlantRadius:SetValue(distance)
-            end)
-
-            pcall(function()
-                Library.Toggles.EventAutoRadius:SetValue(false)
-            end)
-
-            EventSettings.PlantRadius = distance
-            EventSettings.AutoRadius = false
-        end
-    end,
-})
-
-ESPInfo:AddToggle("ESPShowRole", {
-    Text = "Rol",
-    Tooltip = "Personaje del jugador (Chance, Slasher, etc.).",
-    Default = true,
-
-    Callback = function(Value)
-        ESPSettings.ShowRole = Value
-    end,
-})
-]==])
-print("Parte 12 de 17 guardada")
--- BODY LOCK V1.1: parte 13 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
-
-ESPInfo:AddToggle("ESPShowName", {
-    Text = "Nombre de usuario",
-    Default = true,
-
-    Callback = function(Value)
-        ESPSettings.ShowName = Value
-    end,
-})
-
-ESPInfo:AddToggle("ESPShowDistance", {
-    Text = "Distancia",
-    Default = true,
-
-    Callback = function(Value)
-        ESPSettings.ShowDistance = Value
-        GenSettings.ShowDistance = Value
-        ItemSettings.ShowDistance = Value
-        EventSettings.ShowDistance = Value
-    end,
-})
-
-ESPStyle:AddToggle("ESPHighlight", {
-    Text = "Resaltar cuerpo",
-    Tooltip = "Contorno y relleno a traves de las paredes.",
-    Default = true,
-
-    Callback = function(Value)
-        ESPSettings.Highlight = Value
-        GenSettings.Highlight = Value
-        ItemSettings.Highlight = Value
-        EventSettings.Highlight = Value
-    end,
-})
-
-ESPStyle:AddSlider("ESPTextSize", {
-    Text = "Tamano del texto",
-    Default = ESPSettings.TextSize,
-    Min = 8,
-    Max = 24,
-    Rounding = 0,
-
-    Callback = function(Value)
-        ESPSettings.TextSize = Value
-        GenSettings.TextSize = Value
-        ItemSettings.TextSize = Value
-        EventSettings.TextSize = Value
-    end,
-})
-
-pcall(function()
-    ESPStyle:AddLabel("Color Killer"):AddColorPicker("ESPKillerColor", {
-        Default = ESPSettings.KillerColor,
-        Title = "Color Killer",
-
-        Callback = function(Value)
-            ESPSettings.KillerColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Color Survivor"):AddColorPicker("ESPSurvivorColor", {
-        Default = ESPSettings.SurvivorColor,
-        Title = "Color Survivor",
-
-        Callback = function(Value)
-            ESPSettings.SurvivorColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Generador 0%"):AddColorPicker("ESPGenLowColor", {
-        Default = GenSettings.LowColor,
-        Title = "Generador al inicio",
-
-        Callback = function(Value)
-            GenSettings.LowColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Generador 50%"):AddColorPicker("ESPGenMidColor", {
-        Default = GenSettings.MidColor,
-        Title = "Generador a la mitad",
-
-        Callback = function(Value)
-            GenSettings.MidColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Generador 100%"):AddColorPicker("ESPGenDoneColor", {
-        Default = GenSettings.DoneColor,
-        Title = "Generador completo",
-
-        Callback = function(Value)
-            GenSettings.DoneColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Color Botiquin"):AddColorPicker("ESPMedkitColor", {
-        Default = ItemSettings.MedkitColor,
-        Title = "Color Botiquin",
-
-        Callback = function(Value)
-            ItemSettings.MedkitColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Color Bloxy Cola"):AddColorPicker("ESPColaColor", {
-        Default = ItemSettings.ColaColor,
-        Title = "Color Bloxy Cola",
-
-        Callback = function(Value)
-            ItemSettings.ColaColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Color Planta Azure"):AddColorPicker("ESPPlantColor", {
-        Default = EventSettings.PlantColor,
-        Title = "Color Planta Azure",
-
-        Callback = function(Value)
-            EventSettings.PlantColor = Value
-        end,
-    })
-end)
-
-pcall(function()
-    ESPStyle:AddLabel("Color Regalo"):AddColorPicker("ESPGiftColor", {
-        Default = EventSettings.GiftColor,
-        Title = "Color Regalo",
-
-        Callback = function(Value)
-            EventSettings.GiftColor = Value
-        end,
-    })
-end)
-
---==================================================
--- PESTANA ESTAMINA
---==================================================
-
--- toma los valores originales del juego como punto de partida
-if getSprintModule() and SprintOriginals then
-    local o = SprintOriginals
-
-    if type(o.MaxStamina) == "number" then
-        StaminaSettings.Max = o.MaxStamina
-    end
-
-    if type(o.StaminaLoss) == "number" then
-        StaminaSettings.Loss = o.StaminaLoss
-    end
-
-    if type(o.StaminaGain) == "number" then
-        StaminaSettings.Gain = o.StaminaGain
-    end
-
-    if type(o.SprintSpeed) == "number" then
-        StaminaSettings.Speed = o.SprintSpeed
-    end
+    finishGuest()
 end
-
-local StaminaTab = Window:AddTab("Estamina", "zap")
-local StaminaGroup = StaminaTab:AddLeftGroupbox("Estamina")
-local StaminaInfo = StaminaTab:AddRightGroupbox("Informacion")
-
-StaminaGroup:AddToggle("StaminaInfinite", {
-    Text = "Estamina inf",
-    Tooltip = "Tu estamina nunca baja, sea cual sea el maximo.",
-    Default = false,
-
-    Callback = function(Value)
-        setInfiniteStamina(Value)
-    end,
-})
-
-StaminaGroup:AddToggle("StaminaCustom", {
-    Text = "Usar valores personalizados",
-    Tooltip = "Aplica en tiempo real los valores de abajo. Al apagarlo vuelven los originales.",
-    Default = false,
-
-    Callback = function(Value)
-        setCustomStamina(Value)
-    end,
-})
-
-StaminaGroup:AddInput("StaminaMax", {
-    Text = "Estamina maxima",
-    Default = tostring(StaminaSettings.Max),
-    Numeric = true,
-    Finished = true,
-    Placeholder = "ej: 999",
-
-    Callback = function(Value)
-        local number = tonumber(Value)
-
-        if number and number > 0 then
-            StaminaSettings.Max = number
-        end
-    end,
-})
-
-StaminaGroup:AddSlider("StaminaLoss", {
-    Text = "Gasto (mayor = se gasta mas rapido)",
-    Default = math.clamp(StaminaSettings.Loss, 0, 100),
-    Min = 0,
-    Max = 100,
-    Rounding = 1,
-
-    Callback = function(Value)
-        StaminaSettings.Loss = Value
-    end,
-})
-
-StaminaGroup:AddSlider("StaminaGain", {
-    Text = "Recuperacion (mayor = mas rapido)",
-    Default = math.clamp(StaminaSettings.Gain, 0, 1000),
-    Min = 0,
-    Max = 1000,
-    Rounding = 1,
-
-    Callback = function(Value)
-        StaminaSettings.Gain = Value
-    end,
-})
-
-StaminaGroup:AddSlider("StaminaSpeed", {
-    Text = "Velocidad al correr",
-    Default = math.clamp(StaminaSettings.Speed, 8, 300),
-    Min = 8,
-    Max = 300,
-    Rounding = 1,
-
-    Callback = function(Value)
-        StaminaSettings.Speed = Value
-    end,
-})
-
-StaminaGroup:AddButton({
-    Text = "Llenar estamina ahora",
-
-    Func = function()
-        fillStamina()
-    end,
-})
-
-StaminaInfo:AddLabel(
-    "Estamina inf: la estamina se mantiene siempre en el maximo.",
-    true
-)
-
-StaminaInfo:AddLabel(
-    "Valores personalizados: el maximo no tiene limite, escribe el numero que quieras (ej: 999).",
-    true
-)
-
-StaminaInfo:AddLabel(
-    "Si algo no cambia, el juego pudo reiniciar el modulo: apaga y prende el toggle.",
-    true
-)
 
 --==================================================
 -- PESTANA KILLERS (independiente del Body Lock de Chance)
@@ -4158,10 +3774,6 @@ local Settings = {
     PingComp = true,
     PingPercent = 50,
 }
-]==])
-print("Parte 13 de 17 guardada")
--- BODY LOCK V1.1: parte 14 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
 local CurrentTarget = nil
 local LastTime = os.clock()
@@ -4234,6 +3846,10 @@ end
 
 local RayParams = RaycastParams.new()
 RayParams.FilterType = Enum.RaycastFilterType.Exclude
+]==])
+print("Parte 12 de 17 guardada")
+-- NIGHTFALL HUB v0.1: parte 13 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
 -- arma la lista de cosas que los rayos deben ignorar (sin nils)
 local function buildIgnoreList(camera)
@@ -4480,10 +4096,6 @@ local function applyCamLock(camera, root, aimPos, dt)
         -- si estabas en primera persona usa una distancia normal
         CamLockDist = d < MIN_CAM_DIST and 12 or math.clamp(d, MIN_CAM_DIST, 40)
     end
-]==])
-print("Parte 14 de 17 guardada")
--- BODY LOCK V1.1: parte 15 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
     local dist = Settings.CamDistance > 0
         and math.max(Settings.CamDistance, MIN_CAM_DIST)
@@ -4554,6 +4166,10 @@ local function lockStep()
         part = pickTarget(root, camera)
         CurrentTarget = part
     end
+]==])
+print("Parte 13 de 17 guardada")
+-- NIGHTFALL HUB v0.1: parte 14 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
     if not part then
         humanoid.AutoRotate = true
@@ -4802,10 +4418,6 @@ local function createButton()
             if input.UserInputState ~= Enum.UserInputState.End then
                 return
             end
-]==])
-print("Parte 15 de 17 guardada")
--- BODY LOCK V1.1: parte 16 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
             if activeInput ~= input then
                 return
@@ -4877,6 +4489,10 @@ end
 local Tab = Window:AddTab("Killers", "crosshair")
 local Main = Tab:AddLeftGroupbox("Lock")
 local Target = Tab:AddRightGroupbox("Objetivo")
+]==])
+print("Parte 14 de 17 guardada")
+-- NIGHTFALL HUB v0.1: parte 15 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
 
 Main:AddToggle("KL_Master", {
     Text = "Killer Lock",
@@ -5106,6 +4722,515 @@ if not killersOk then
 end
 
 --==================================================
+-- PESTANA ESP
+--==================================================
+
+local ESPTab = Window:AddTab("ESP", "eye")
+local ESPMain = ESPTab:AddLeftGroupbox("ESP")
+local ESPInfo = ESPTab:AddRightGroupbox("Informacion")
+local ESPStyle = ESPTab:AddLeftGroupbox("Estilo")
+
+ESPMain:AddToggle("ESPEnabled", {
+    Text = "Activar ESP",
+    Tooltip = "Funciona aparte del Body Lock y del Aimlock.",
+    Default = false,
+
+    Callback = function(Value)
+        setESP(Value)
+    end,
+})
+
+ESPMain:AddToggle("ESPKillers", {
+    Text = "Mostrar Killers",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowKillers = Value
+    end,
+})
+
+ESPMain:AddToggle("ESPSurvivors", {
+    Text = "Mostrar Survivors",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowSurvivors = Value
+    end,
+})
+
+ESPMain:AddToggle("ESPGenerators", {
+    Text = "Mostrar Generadores",
+    Tooltip = "Resalta los generadores y su progreso.",
+    Default = false,
+
+    Callback = function(Value)
+        setGenESP(Value)
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Generadores (consola)",
+
+    Func = function()
+        dumpGenerators()
+
+        NotifyFn("Generadores enviados a la consola.")
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Progreso (consola)",
+
+    Func = function()
+        dumpGenProgress()
+
+        NotifyFn("Progreso enviado a la consola.")
+    end,
+})
+
+ESPMain:AddToggle("ESPMedkits", {
+    Text = "Mostrar Botiquines",
+    Default = false,
+
+    Callback = function(Value)
+        ItemSettings.Medkit = Value
+        refreshItemESP()
+    end,
+})
+
+ESPMain:AddToggle("ESPColas", {
+    Text = "Mostrar Bloxy Colas",
+    Default = false,
+
+    Callback = function(Value)
+        ItemSettings.Cola = Value
+        refreshItemESP()
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Items (consola)",
+
+    Func = function()
+        dumpItems()
+]==])
+print("Parte 15 de 17 guardada")
+-- NIGHTFALL HUB v0.1: parte 16 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
+
+        NotifyFn("Items enviados a la consola.")
+    end,
+})
+
+ESPMain:AddToggle("ESPPlants", {
+    Text = "Rango plantas de Azure",
+    Tooltip = "Circulo en el suelo. Solo en partida (Map.Ingame).",
+    Default = false,
+
+    Callback = function(Value)
+        EventSettings.Plants = Value
+        refreshEventESP()
+    end,
+})
+
+ESPMain:AddToggle("ESPGifts", {
+    Text = "Mostrar Regalos",
+    Tooltip = "Regalos en partida (por nombre o por ProximityPrompt).",
+    Default = false,
+
+    Callback = function(Value)
+        EventSettings.Gifts = Value
+        refreshEventESP()
+    end,
+})
+
+ESPMain:AddToggle("EventAutoRadius", {
+    Text = "Radio automatico (real)",
+    Tooltip = "Usa el radio que encuentre en la planta. Si no hay, usa el manual.",
+    Default = true,
+
+    Callback = function(Value)
+        EventSettings.AutoRadius = Value
+    end,
+})
+
+ESPMain:AddToggle("EventStrictPlants", {
+    Text = "Filtro estricto de plantas",
+    Tooltip = "Solo plantas con prompt, hitbox, sensor o atributos. Si no sale ninguna, apagalo.",
+    Default = false,
+
+    Callback = function(Value)
+        EventSettings.StrictPlants = Value
+        EventForceScan = true
+    end,
+})
+
+ESPMain:AddSlider("EventPlantRadius", {
+    Text = "Radio manual plantas (studs)",
+    Default = EventSettings.PlantRadius,
+    Min = 5,
+    Max = 150,
+    Rounding = 1,
+
+    Callback = function(Value)
+        EventSettings.PlantRadius = Value
+    end,
+})
+
+ESPMain:AddSlider("EventScanRate", {
+    Text = "Intervalo de escaneo (s)",
+    Tooltip = "Escaneo de respaldo. Las plantas nuevas se detectan al instante por evento.",
+    Default = EventSettings.ScanRate,
+    Min = 2,
+    Max = 30,
+    Rounding = 0,
+
+    Callback = function(Value)
+        EventSettings.ScanRate = Value
+    end,
+})
+
+ESPMain:AddInput("EventPlantWords", {
+    Text = "Palabras extra (plantas)",
+    Default = "",
+    Placeholder = "ej: vine, thorn",
+    Finished = true,
+
+    Callback = function(Value)
+        setExtraKeywords("Plant", Value)
+    end,
+})
+
+ESPMain:AddInput("EventGiftWords", {
+    Text = "Palabras extra (regalos)",
+    Default = "",
+    Placeholder = "ej: box, candy",
+    Finished = true,
+
+    Callback = function(Value)
+        setExtraKeywords("Gift", Value)
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Debug Eventos (consola)",
+
+    Func = function()
+        dumpEvents()
+
+        NotifyFn("Eventos enviados a la consola.")
+    end,
+})
+
+ESPMain:AddButton({
+    Text = "Medir distancia a planta",
+
+    Func = function()
+        local distance = measurePlantRange()
+
+        if distance then
+            -- guarda la medida como radio manual y desactiva el automatico
+            pcall(function()
+                Library.Options.EventPlantRadius:SetValue(distance)
+            end)
+
+            pcall(function()
+                Library.Toggles.EventAutoRadius:SetValue(false)
+            end)
+
+            EventSettings.PlantRadius = distance
+            EventSettings.AutoRadius = false
+        end
+    end,
+})
+
+ESPInfo:AddToggle("ESPShowRole", {
+    Text = "Rol",
+    Tooltip = "Personaje del jugador (Chance, Slasher, etc.).",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowRole = Value
+    end,
+})
+
+ESPInfo:AddToggle("ESPShowName", {
+    Text = "Nombre de usuario",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowName = Value
+    end,
+})
+
+ESPInfo:AddToggle("ESPShowDistance", {
+    Text = "Distancia",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.ShowDistance = Value
+        GenSettings.ShowDistance = Value
+        ItemSettings.ShowDistance = Value
+        EventSettings.ShowDistance = Value
+    end,
+})
+
+ESPStyle:AddToggle("ESPHighlight", {
+    Text = "Resaltar cuerpo",
+    Tooltip = "Contorno y relleno a traves de las paredes.",
+    Default = true,
+
+    Callback = function(Value)
+        ESPSettings.Highlight = Value
+        GenSettings.Highlight = Value
+        ItemSettings.Highlight = Value
+        EventSettings.Highlight = Value
+    end,
+})
+
+ESPStyle:AddSlider("ESPTextSize", {
+    Text = "Tamano del texto",
+    Default = ESPSettings.TextSize,
+    Min = 8,
+    Max = 24,
+    Rounding = 0,
+
+    Callback = function(Value)
+        ESPSettings.TextSize = Value
+        GenSettings.TextSize = Value
+        ItemSettings.TextSize = Value
+        EventSettings.TextSize = Value
+    end,
+})
+
+pcall(function()
+    ESPStyle:AddLabel("Color Killer"):AddColorPicker("ESPKillerColor", {
+        Default = ESPSettings.KillerColor,
+        Title = "Color Killer",
+
+        Callback = function(Value)
+            ESPSettings.KillerColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Survivor"):AddColorPicker("ESPSurvivorColor", {
+        Default = ESPSettings.SurvivorColor,
+        Title = "Color Survivor",
+
+        Callback = function(Value)
+            ESPSettings.SurvivorColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Generador 0%"):AddColorPicker("ESPGenLowColor", {
+        Default = GenSettings.LowColor,
+        Title = "Generador al inicio",
+
+        Callback = function(Value)
+            GenSettings.LowColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Generador 50%"):AddColorPicker("ESPGenMidColor", {
+        Default = GenSettings.MidColor,
+        Title = "Generador a la mitad",
+
+        Callback = function(Value)
+            GenSettings.MidColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Generador 100%"):AddColorPicker("ESPGenDoneColor", {
+        Default = GenSettings.DoneColor,
+        Title = "Generador completo",
+
+        Callback = function(Value)
+            GenSettings.DoneColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Botiquin"):AddColorPicker("ESPMedkitColor", {
+        Default = ItemSettings.MedkitColor,
+        Title = "Color Botiquin",
+
+        Callback = function(Value)
+            ItemSettings.MedkitColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Bloxy Cola"):AddColorPicker("ESPColaColor", {
+        Default = ItemSettings.ColaColor,
+        Title = "Color Bloxy Cola",
+
+        Callback = function(Value)
+            ItemSettings.ColaColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Planta Azure"):AddColorPicker("ESPPlantColor", {
+        Default = EventSettings.PlantColor,
+        Title = "Color Planta Azure",
+
+        Callback = function(Value)
+            EventSettings.PlantColor = Value
+        end,
+    })
+end)
+
+pcall(function()
+    ESPStyle:AddLabel("Color Regalo"):AddColorPicker("ESPGiftColor", {
+        Default = EventSettings.GiftColor,
+        Title = "Color Regalo",
+
+        Callback = function(Value)
+            EventSettings.GiftColor = Value
+        end,
+    })
+end)
+
+--==================================================
+-- PESTANA ESTAMINA
+--==================================================
+
+-- toma los valores originales del juego como punto de partida
+if getSprintModule() and SprintOriginals then
+    local o = SprintOriginals
+
+    if type(o.MaxStamina) == "number" then
+        StaminaSettings.Max = o.MaxStamina
+    end
+
+    if type(o.StaminaLoss) == "number" then
+        StaminaSettings.Loss = o.StaminaLoss
+    end
+
+    if type(o.StaminaGain) == "number" then
+        StaminaSettings.Gain = o.StaminaGain
+    end
+
+    if type(o.SprintSpeed) == "number" then
+        StaminaSettings.Speed = o.SprintSpeed
+    end
+end
+
+local StaminaTab = Window:AddTab("Estamina", "zap")
+local StaminaGroup = StaminaTab:AddLeftGroupbox("Estamina")
+local StaminaInfo = StaminaTab:AddRightGroupbox("Informacion")
+
+StaminaGroup:AddToggle("StaminaInfinite", {
+    Text = "Estamina inf",
+    Tooltip = "Tu estamina nunca baja, sea cual sea el maximo.",
+    Default = false,
+]==])
+print("Parte 16 de 17 guardada")
+-- NIGHTFALL HUB v0.1: parte 17 de 17 (pegar y ejecutar en orden)
+appendfile("NightfallHub.lua", [==[
+
+    Callback = function(Value)
+        setInfiniteStamina(Value)
+    end,
+})
+
+StaminaGroup:AddToggle("StaminaCustom", {
+    Text = "Usar valores personalizados",
+    Tooltip = "Aplica en tiempo real los valores de abajo. Al apagarlo vuelven los originales.",
+    Default = false,
+
+    Callback = function(Value)
+        setCustomStamina(Value)
+    end,
+})
+
+StaminaGroup:AddInput("StaminaMax", {
+    Text = "Estamina maxima",
+    Default = tostring(StaminaSettings.Max),
+    Numeric = true,
+    Finished = true,
+    Placeholder = "ej: 999",
+
+    Callback = function(Value)
+        local number = tonumber(Value)
+
+        if number and number > 0 then
+            StaminaSettings.Max = number
+        end
+    end,
+})
+
+StaminaGroup:AddSlider("StaminaLoss", {
+    Text = "Gasto (mayor = se gasta mas rapido)",
+    Default = math.clamp(StaminaSettings.Loss, 0, 100),
+    Min = 0,
+    Max = 100,
+    Rounding = 1,
+
+    Callback = function(Value)
+        StaminaSettings.Loss = Value
+    end,
+})
+
+StaminaGroup:AddSlider("StaminaGain", {
+    Text = "Recuperacion (mayor = mas rapido)",
+    Default = math.clamp(StaminaSettings.Gain, 0, 1000),
+    Min = 0,
+    Max = 1000,
+    Rounding = 1,
+
+    Callback = function(Value)
+        StaminaSettings.Gain = Value
+    end,
+})
+
+StaminaGroup:AddSlider("StaminaSpeed", {
+    Text = "Velocidad al correr",
+    Default = math.clamp(StaminaSettings.Speed, 8, 300),
+    Min = 8,
+    Max = 300,
+    Rounding = 1,
+
+    Callback = function(Value)
+        StaminaSettings.Speed = Value
+    end,
+})
+
+StaminaGroup:AddButton({
+    Text = "Llenar estamina ahora",
+
+    Func = function()
+        fillStamina()
+    end,
+})
+
+StaminaInfo:AddLabel(
+    "Estamina inf: la estamina se mantiene siempre en el maximo.",
+    true
+)
+
+StaminaInfo:AddLabel(
+    "Valores personalizados: el maximo no tiene limite, escribe el numero que quieras (ej: 999).",
+    true
+)
+
+StaminaInfo:AddLabel(
+    "Si algo no cambia, el juego pudo reiniciar el modulo: apaga y prende el toggle.",
+    true
+)
+
+--==================================================
 -- PESTANA AJUSTES
 --==================================================
 
@@ -5121,10 +5246,6 @@ NotifyGroup:AddToggle("NotifyCustom", {
         NotifySettings.Custom = Value
     end,
 })
-]==])
-print("Parte 16 de 17 guardada")
--- BODY LOCK V1.1: parte 17 de 17 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
 NotifyGroup:AddSlider("NotifyTime", {
     Text = "Duracion (segundos)",
@@ -5238,8 +5359,8 @@ local addonsOk, addonsErr = pcall(function()
     SaveManager:IgnoreThemeSettings()
     SaveManager:SetIgnoreIndexes({"MenuKeybind"})
 
-    ThemeManager:SetFolder("BodyLock")
-    SaveManager:SetFolder("BodyLock/Forsaken")
+    ThemeManager:SetFolder("NightfallHub")
+    SaveManager:SetFolder("NightfallHub/Forsaken")
 
     SaveManager:BuildConfigSection(SettingsTab)
     ThemeManager:ApplyToTab(SettingsTab)
@@ -5248,18 +5369,18 @@ local addonsOk, addonsErr = pcall(function()
 end)
 
 if not addonsOk then
-    warn("[BODY LOCK] Temas/configs no disponibles:", addonsErr)
+    warn("[NIGHTFALL HUB] Temas/configs no disponibles:", addonsErr)
 end
 
-print("BODY LOCK V1.1 cargado.")
+print(ScriptInfo.Name .. " v" .. ScriptInfo.Version .. " cargado.")
 
-NotifyFn("V1.1 cargado correctamente.")
+NotifyFn("v" .. ScriptInfo.Version .. " cargado correctamente.")
 ]==])
 print("Parte 17 de 17 guardada")
 
-local fn, err = loadstring(readfile("BodyLock.lua"))
+local fn, err = loadstring(readfile("NightfallHub.lua"))
 if fn then
     fn()
 else
-    warn("BODY LOCK error:", err)
+    warn("NIGHTFALL HUB error:", err)
 end
