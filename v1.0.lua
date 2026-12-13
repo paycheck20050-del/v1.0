@@ -3492,7 +3492,7 @@ end
 local ScriptInfo = {
     Name = "NIGHTFALL HUB",
     Version = "0.1",
-    Discord = "https://discord.gg/PON-TU-INVITACION",
+    Discord = "https://discord.gg/AbpBr6Sc",
 
     -- Bug fixes (en ingles). Se agregan SOLO cuando un bug ya esta arreglado.
     -- Ejemplo: "Fixed the camera drifting away from the character"
@@ -3584,35 +3584,33 @@ end
 do
     local SurvivorsTab = Window:AddTab("Survivors", "users")
 
-    -- seccion cerrada por defecto: solo se ve el titulo y un interruptor.
-    -- al abrirla, las secciones de abajo bajan solas.
-    local function createFoldBox(name, icon, id)
+    -- cada survivor es un groupbox plegable de Obsidian (flecha en el titulo).
+    -- se intenta dejarlo cerrado al iniciar con varios metodos posibles.
+    local function createFoldBox(name, icon)
         local box = SurvivorsTab:AddLeftGroupbox(name, icon)
 
-        box:AddToggle(id, {
-            Text = "Mostrar opciones",
-            Default = false,
-            Callback = function() end,
-        })
+        return box, function()
+            for _, method in ipairs({"SetCollapsed", "Collapse", "Fold", "Close"}) do
+                if type(box[method]) == "function" then
+                    local ok = pcall(function()
+                        if method == "SetCollapsed" then
+                            box[method](box, true)
+                        else
+                            box[method](box)
+                        end
+                    end)
 
-        local ok, depbox = pcall(function()
-            return box:AddDependencyBox()
-        end)
-
-        if not ok or not depbox then
-            return box, function() end
-        end
-
-        return depbox, function()
-            depbox:SetupDependencies({
-                {Library.Toggles[id], true},
-            })
+                    if ok then
+                        return
+                    end
+                end
+            end
         end
     end
     --
 
     -- CHANCE
-    local MainGroup, finishChance = createFoldBox("Chance", "user", "SurvivorOpenChance")
+    local MainGroup, finishChance = createFoldBox("Chance", "user")
 
 
 MainGroup:AddToggle("BodyLock", {
@@ -3727,7 +3725,7 @@ MainGroup:AddButton({
     finishChance()
 
     -- GUEST 1337
-    local GuestGroup, finishGuest = createFoldBox("Guest 1337", "user", "SurvivorOpenGuest")
+    local GuestGroup, finishGuest = createFoldBox("Guest 1337", "user")
 
     GuestGroup:AddLabel("Proximamente: opciones para Guest 1337.", true)
 
