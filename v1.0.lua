@@ -1,7 +1,7 @@
--- BODY LOCK V1.0: parte 1 de 14 (pegar y ejecutar en orden)
+-- BODY LOCK V1.1: parte 1 de 17 (pegar y ejecutar en orden)
 writefile("BodyLock.lua", [==[
 --==================================================
--- BODY LOCK + AIMLOCK + ESP (CHANCE) V1.0
+-- BODY LOCK + AIMLOCK + ESP (CHANCE) V1.1
 -- Gira el cuerpo hacia el killer mas cercano en tiempo real
 --==================================================
 
@@ -319,8 +319,8 @@ local function lockStep()
         return
     end
 ]==])
-print("Parte 1 de 14 guardada")
--- BODY LOCK V1.0: parte 2 de 14 (pegar y ejecutar en orden)
+print("Parte 1 de 17 guardada")
+-- BODY LOCK V1.1: parte 2 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
     if not isChance(character) then
@@ -643,8 +643,8 @@ local ESPSettings = {
     SurvivorColor = Config.ESPSurvivorColor,
 }
 ]==])
-print("Parte 2 de 14 guardada")
--- BODY LOCK V1.0: parte 3 de 14 (pegar y ejecutar en orden)
+print("Parte 2 de 17 guardada")
+-- BODY LOCK V1.1: parte 3 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local RoleKeys = {
@@ -962,8 +962,8 @@ local function getGeneratorProgress(model)
                 -- barra del juego: el ancho (Scale) de "Bar" es el progreso
                 local bar = d:FindFirstChild("Bar", true)
 ]==])
-print("Parte 3 de 14 guardada")
--- BODY LOCK V1.0: parte 4 de 14 (pegar y ejecutar en orden)
+print("Parte 3 de 17 guardada")
+-- BODY LOCK V1.1: parte 4 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
                 if bar and bar:IsA("GuiObject") then
@@ -1284,8 +1284,8 @@ end
 -- ESP ITEMS (BOTIQUINES / BLOXY COLAS)
 --==================================================
 ]==])
-print("Parte 4 de 14 guardada")
--- BODY LOCK V1.0: parte 5 de 14 (pegar y ejecutar en orden)
+print("Parte 4 de 17 guardada")
+-- BODY LOCK V1.1: parte 5 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local ItemESPRunning = false
@@ -1605,8 +1605,8 @@ end
 -- ESP PLANTAS DE AZURE + REGALOS (V3)
 --==================================================
 ]==])
-print("Parte 5 de 14 guardada")
--- BODY LOCK V1.0: parte 6 de 14 (pegar y ejecutar en orden)
+print("Parte 5 de 17 guardada")
+-- BODY LOCK V1.1: parte 6 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 local EventESPRunning = false
@@ -1921,8 +1921,8 @@ local function expandEventObject(object, kind, any, depth)
     local subModels = {}
     local parts = {}
 ]==])
-print("Parte 6 de 14 guardada")
--- BODY LOCK V1.0: parte 7 de 14 (pegar y ejecutar en orden)
+print("Parte 6 de 17 guardada")
+-- BODY LOCK V1.1: parte 7 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
     for _, d in ipairs(descendants) do
@@ -2239,8 +2239,8 @@ local function scanEventObjects(any, target)
                 end
             end
 ]==])
-print("Parte 7 de 14 guardada")
--- BODY LOCK V1.0: parte 8 de 14 (pegar y ejecutar en orden)
+print("Parte 7 de 17 guardada")
+-- BODY LOCK V1.1: parte 8 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
             if not duplicate
@@ -2556,8 +2556,8 @@ local function processEventQueue()
 
             local ok, list = pcall(scanEventObjects, false, object)
 ]==])
-print("Parte 8 de 14 guardada")
--- BODY LOCK V1.0: parte 9 de 14 (pegar y ejecutar en orden)
+print("Parte 8 de 17 guardada")
+-- BODY LOCK V1.1: parte 9 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
             if ok and list then
@@ -2876,8 +2876,8 @@ local function dumpEvents()
                     if object.ClassName == "Folder" then
                         local folderKind = nameKind(object.Name, true)
 ]==])
-print("Parte 9 de 14 guardada")
--- BODY LOCK V1.0: parte 10 de 14 (pegar y ejecutar en orden)
+print("Parte 9 de 17 guardada")
+-- BODY LOCK V1.1: parte 10 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
                         if folderKind then
@@ -3200,8 +3200,8 @@ local function setInfiniteStamina(value)
         restoreSprintValues({"StaminaLossDisabled"})
     end
 ]==])
-print("Parte 10 de 14 guardada")
--- BODY LOCK V1.0: parte 11 de 14 (pegar y ejecutar en orden)
+print("Parte 10 de 17 guardada")
+-- BODY LOCK V1.1: parte 11 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
     refreshStamina()
@@ -3490,7 +3490,7 @@ end
 
 local Window = Library:CreateWindow({
     Title = "BODY LOCK",
-    Footer = "V1.0 | Chance",
+    Footer = "V1.1 | Chance + Killers",
     ToggleKeybind = Enum.KeyCode.RightControl,
     Center = true,
     AutoShow = true,
@@ -3520,8 +3520,8 @@ MainGroup:AddToggle("AimLock", {
     end,
 })
 ]==])
-print("Parte 11 de 14 guardada")
--- BODY LOCK V1.0: parte 12 de 14 (pegar y ejecutar en orden)
+print("Parte 11 de 17 guardada")
+-- BODY LOCK V1.1: parte 12 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 MainGroup:AddToggle("AutoOneShot", {
@@ -3842,8 +3842,8 @@ ESPInfo:AddToggle("ESPShowRole", {
     end,
 })
 ]==])
-print("Parte 12 de 14 guardada")
--- BODY LOCK V1.0: parte 13 de 14 (pegar y ejecutar en orden)
+print("Parte 12 de 17 guardada")
+-- BODY LOCK V1.1: parte 13 de 17 (pegar y ejecutar en orden)
 appendfile("BodyLock.lua", [==[
 
 ESPInfo:AddToggle("ESPShowName", {
@@ -4119,6 +4119,993 @@ StaminaInfo:AddLabel(
 )
 
 --==================================================
+-- PESTANA KILLERS (independiente del Body Lock de Chance)
+-- Bloque propio: no comparte variables, funciones ni
+-- estado con el resto del script.
+--==================================================
+local killersOk, killersErr = pcall(function()
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local Settings = {
+    Master = false,
+    UseButton = true,
+    ButtonSize = 60,
+    CamDistance = 0,
+    LockPosition = false,
+    HoldToMove = 0.45,
+
+    BodyLock = true,
+    CamLock = true,
+    OnlyIfKiller = true,
+
+    MaxRange = 60,
+    TargetMode = "Distancia",
+    AimPart = "Torso",
+    OnScreenOnly = false,
+    WallCheck = false,
+
+    BodySpeed = 40,
+    CamSpeed = 60,
+    Prediction = 0.12,
+    MaxLead = 10,
+
+    -- compensacion de ping: suma al adelanto un % del ping actual
+    PingComp = true,
+    PingPercent = 50,
+}
+]==])
+print("Parte 13 de 17 guardada")
+-- BODY LOCK V1.1: parte 14 de 17 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
+
+local CurrentTarget = nil
+local LastTime = os.clock()
+local ButtonOn = false
+local CamLockDist = nil
+local CamScripted = false
+local FloatGui = nil
+local FloatButton = nil
+local FloatDragConn = nil
+local FloatPosition = UDim2.new(1, -90, 0.5, -32)
+local MIN_CAM_DIST = 6
+
+local function notify(text)
+    Library:Notify({Title = "KILLER LOCK", Description = text, Time = 3})
+end
+
+--==================================================
+-- DETECCION
+--==================================================
+
+local function isInFolder(object, folderName)
+    local current = object.Parent
+
+    while current and current ~= Workspace do
+        if string.lower(current.Name) == folderName then
+            return true
+        end
+
+        current = current.Parent
+    end
+
+    return false
+end
+--
+
+local function amIKiller()
+    local character = LocalPlayer.Character
+
+    return character ~= nil and isInFolder(character, "killers")
+end
+--
+
+local function getSurvivors()
+    local list = {}
+    local playersFolder = Workspace:FindFirstChild("Players")
+    local survivors = playersFolder
+        and playersFolder:FindFirstChild("Survivors")
+
+    if survivors then
+        for _, model in ipairs(survivors:GetChildren()) do
+            if model:IsA("Model") then
+                list[#list + 1] = model
+            end
+        end
+    end
+
+    return list
+end
+--
+
+local function getAimPart(model)
+    if Settings.AimPart == "Cabeza" then
+        return model:FindFirstChild("Head")
+            or model:FindFirstChild("HumanoidRootPart")
+    end
+
+    return model:FindFirstChild("HumanoidRootPart")
+end
+--
+
+local RayParams = RaycastParams.new()
+RayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- arma la lista de cosas que los rayos deben ignorar (sin nils)
+local function buildIgnoreList(camera)
+    local ignore = {}
+
+    if camera then
+        ignore[#ignore + 1] = camera
+    end
+
+    if LocalPlayer.Character then
+        ignore[#ignore + 1] = LocalPlayer.Character
+    end
+
+    local playersFolder = Workspace:FindFirstChild("Players")
+
+    if playersFolder then
+        ignore[#ignore + 1] = playersFolder
+    end
+
+    return ignore
+end
+--
+
+local function isBlocked(camera, part)
+    RayParams.FilterDescendantsInstances = buildIgnoreList(camera)
+
+    local origin = camera.CFrame.Position
+
+    return Workspace:Raycast(origin, part.Position - origin, RayParams) ~= nil
+end
+--
+
+--==================================================
+-- OBJETIVO
+--==================================================
+
+local function pickTarget(myRoot, camera)
+    local best = nil
+    local bestScore = math.huge
+    local viewport = camera.ViewportSize
+    local center = Vector2.new(viewport.X / 2, viewport.Y / 2)
+
+    for _, model in ipairs(getSurvivors()) do
+        local part = getAimPart(model)
+        local humanoid = model:FindFirstChildOfClass("Humanoid")
+
+        if part and model ~= LocalPlayer.Character
+            and (not humanoid or humanoid.Health > 0) then
+            local distance = (part.Position - myRoot.Position).Magnitude
+
+            if distance <= Settings.MaxRange then
+                local point, onScreen = camera:WorldToViewportPoint(part.Position)
+                local valid = true
+
+                if Settings.OnScreenOnly and not onScreen then
+                    valid = false
+                end
+
+                if valid and Settings.WallCheck and isBlocked(camera, part) then
+                    valid = false
+                end
+
+                if valid then
+                    local score = distance
+
+                    if Settings.TargetMode == "Cruz (centro)" then
+                        if not onScreen then
+                            score = math.huge
+                        else
+                            score = (Vector2.new(point.X, point.Y) - center).Magnitude
+                        end
+                    end
+
+                    if score < bestScore then
+                        bestScore = score
+                        best = part
+                    end
+                end
+            end
+        end
+    end
+
+    return best
+end
+--
+
+local Stats = game:GetService("Stats")
+local PingSeconds = 0
+local PingTime = 0
+local Tracker = setmetatable({}, {__mode = "k"})
+
+-- ping suavizado (se mide cada 0.5 s)
+local function updatePing()
+    local now = os.clock()
+
+    if now - PingTime < 0.5 then
+        return
+    end
+
+    PingTime = now
+
+    local ok, value = pcall(function()
+        return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+    end)
+
+    if ok and type(value) == "number" then
+        local seconds = value / 1000
+
+        if PingSeconds == 0 then
+            PingSeconds = seconds
+        else
+            PingSeconds = PingSeconds + (seconds - PingSeconds) * 0.3
+        end
+    end
+end
+--
+
+local function predictPosition(part, myRoot)
+    updatePing()
+
+    local root = part.Parent
+        and part.Parent:FindFirstChild("HumanoidRootPart")
+        or part
+
+    local now = os.clock()
+    local info = Tracker[root]
+
+    if not info then
+        info = {Position = root.Position, Time = now, Velocity = Vector3.zero}
+        Tracker[root] = info
+    else
+        local delta = now - info.Time
+
+        if delta >= 0.02 then
+            local moved = root.Position - info.Position
+            local derived = Vector3.zero
+
+            if delta <= 0.5 and moved.Magnitude < 30 then
+                derived = Vector3.new(moved.X, 0, moved.Z) / delta
+            end
+
+            info.Velocity = info.Velocity:Lerp(derived, 0.5)
+            info.Position = root.Position
+            info.Time = now
+        end
+    end
+
+    -- velocidad real; si el juego no la replica, usa la calculada
+    local velocity = Vector3.new(
+        root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z
+    )
+
+    if velocity.Magnitude < 2 then
+        velocity = info.Velocity
+    end
+
+    -- intencion: hacia donde empuja el control
+    local humanoid = part.Parent
+        and part.Parent:FindFirstChildOfClass("Humanoid")
+
+    if humanoid and humanoid.MoveDirection.Magnitude > 0.1 then
+        local move = Vector3.new(
+            humanoid.MoveDirection.X, 0, humanoid.MoveDirection.Z
+        )
+
+        velocity = velocity:Lerp(
+            move.Unit * math.max(humanoid.WalkSpeed, velocity.Magnitude),
+            0.5
+        )
+    end
+
+    -- adelanto = base + parte del ping
+    local lead = Settings.Prediction
+
+    if Settings.PingComp then
+        lead = lead + PingSeconds * (Settings.PingPercent / 100)
+    end
+
+    lead = math.min(lead, 0.6)
+
+    local offset = velocity * lead
+    local maxOffset = math.min(
+        Settings.MaxLead,
+        (part.Position - myRoot.Position).Magnitude * 0.5
+    )
+
+    if offset.Magnitude > maxOffset then
+        offset = offset.Unit * maxOffset
+    end
+
+    return part.Position + offset
+end
+--
+
+-- el objetivo se mantiene hasta que muera, salga del rango o lo sueltes
+local function isTargetValid(part, myRoot)
+    if not part or not part.Parent or not part:IsDescendantOf(Workspace) then
+        return false
+    end
+
+    local model = part:FindFirstAncestorOfClass("Model")
+
+    if not model or not isInFolder(model, "survivors") then
+        return false
+    end
+
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+
+    if humanoid and humanoid.Health <= 0 then
+        return false
+    end
+
+    return (part.Position - myRoot.Position).Magnitude
+        <= Settings.MaxRange * 1.2
+end
+
+--==================================================
+-- CAMLOCK (pivote fijo + camara Scriptable)
+--==================================================
+
+local CamRayParams = RaycastParams.new()
+CamRayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function releaseCamera()
+    if CamScripted then
+        CamScripted = false
+
+        local camera = Workspace.CurrentCamera
+
+        if camera then
+            camera.CameraType = Enum.CameraType.Custom
+        end
+    end
+end
+--
+
+local function applyCamLock(camera, root, aimPos, dt)
+    -- pivote FIJO en tu personaje (ya no usa camera.Focus)
+    local pivot = root.Position + Vector3.new(0, 2, 0)
+
+    if not CamLockDist then
+        local d = (camera.CFrame.Position - pivot).Magnitude
+
+        -- si estabas en primera persona usa una distancia normal
+        CamLockDist = d < MIN_CAM_DIST and 12 or math.clamp(d, MIN_CAM_DIST, 40)
+    end
+]==])
+print("Parte 14 de 17 guardada")
+-- BODY LOCK V1.1: parte 15 de 17 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
+
+    local dist = Settings.CamDistance > 0
+        and math.max(Settings.CamDistance, MIN_CAM_DIST)
+        or CamLockDist
+
+    local dir = aimPos - pivot
+    local horizontal = Vector3.new(dir.X, 0, dir.Z)
+
+    if horizontal.Magnitude < 0.1 then
+        return
+    end
+
+    -- limita la inclinacion para que no se meta al piso
+    local maxY = horizontal.Magnitude * math.tan(math.rad(35))
+    dir = Vector3.new(dir.X, math.clamp(dir.Y, -maxY, maxY), dir.Z)
+
+    if not CamScripted then
+        CamScripted = true
+        camera.CameraType = Enum.CameraType.Scriptable
+    end
+
+    local goal = CFrame.lookAt(Vector3.zero, dir)
+    local alpha = Settings.CamSpeed >= 100
+        and 1
+        or (1 - math.exp(-Settings.CamSpeed * dt))
+
+    local rotation = camera.CFrame.Rotation:Lerp(goal, alpha)
+    local look = rotation.LookVector
+    local useDist = dist
+
+    -- pared detras: acerca la camara, pero nunca menos de MIN_CAM_DIST
+    CamRayParams.FilterDescendantsInstances = buildIgnoreList(nil)
+
+    local hit = Workspace:Raycast(pivot, -look * dist, CamRayParams)
+
+    if hit then
+        useDist = math.max((hit.Position - pivot).Magnitude - 0.3, MIN_CAM_DIST)
+    end
+
+    camera.CFrame = CFrame.new(pivot - look * useDist) * rotation
+end
+--
+
+local function lockStep()
+    local now = os.clock()
+    local dt = math.clamp(now - LastTime, 0, 0.1)
+    LastTime = now
+
+    local camera = Workspace.CurrentCamera
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+    if not camera or not root or not humanoid or humanoid.Health <= 0 then
+        releaseCamera()
+        return
+    end
+
+    if Settings.OnlyIfKiller and not amIKiller() then
+        humanoid.AutoRotate = true
+        releaseCamera()
+        return
+    end
+
+    local part = CurrentTarget
+
+    if not isTargetValid(part, root) then
+        part = pickTarget(root, camera)
+        CurrentTarget = part
+    end
+
+    if not part then
+        humanoid.AutoRotate = true
+        releaseCamera()
+        CamLockDist = nil
+        return
+    end
+
+    local aimPos = predictPosition(part, root)
+
+    if Settings.CamLock then
+        applyCamLock(camera, root, aimPos, dt)
+    else
+        releaseCamera()
+    end
+
+    if Settings.BodyLock then
+        local flat = Vector3.new(aimPos.X, root.Position.Y, aimPos.Z)
+
+        if (flat - root.Position).Magnitude >= 0.5 then
+            humanoid.AutoRotate = false
+
+            local goal = CFrame.lookAt(root.Position, flat)
+            local alpha = Settings.BodySpeed >= 100
+                and 1
+                or (1 - math.exp(-Settings.BodySpeed * dt))
+
+            root.CFrame = root.CFrame:Lerp(goal, alpha)
+        end
+    else
+        humanoid.AutoRotate = true
+    end
+end
+--
+
+local Running = false
+
+local function refresh()
+    local needed = Settings.Master
+        and (Settings.BodyLock or Settings.CamLock)
+        and (not Settings.UseButton or ButtonOn)
+
+    if needed and not Running then
+        Running = true
+        CamLockDist = nil
+
+        pcall(function()
+            RunService:UnbindFromRenderStep("KillerLockTest")
+        end)
+
+        RunService:BindToRenderStep(
+            "KillerLockTest",
+            Enum.RenderPriority.Camera.Value + 1,
+            lockStep
+        )
+    elseif not needed and Running then
+        Running = false
+
+        pcall(function()
+            RunService:UnbindFromRenderStep("KillerLockTest")
+        end)
+
+        local character = LocalPlayer.Character
+        local humanoid = character
+            and character:FindFirstChildOfClass("Humanoid")
+
+        if humanoid then
+            humanoid.AutoRotate = true
+        end
+
+        releaseCamera()
+        CurrentTarget = nil
+        CamLockDist = nil
+    end
+end
+--
+
+--==================================================
+-- BOTON FLOTANTE
+--==================================================
+
+local function updateButtonLook()
+    if not FloatButton then
+        return
+    end
+
+    local size = Settings.ButtonSize
+
+    FloatButton.Size = UDim2.fromOffset(size, size)
+    FloatButton.TextSize = math.clamp(math.floor(size * 0.22), 12, 40)
+
+    local stroke = FloatButton:FindFirstChildOfClass("UIStroke")
+    local label = FloatButton:FindFirstChild("State")
+
+    if stroke then
+        stroke.Thickness = math.clamp(math.floor(size / 20), 2, 8)
+    end
+
+    if label then
+        label.TextSize = math.clamp(math.floor(size * 0.2), 12, 34)
+        label.Size = UDim2.new(1.6, 0, 0, math.clamp(math.floor(size * 0.28), 16, 44))
+    end
+
+    if ButtonOn then
+        FloatButton.BackgroundColor3 = Color3.fromRGB(20, 90, 40)
+
+        if stroke then
+            stroke.Color = Color3.fromRGB(80, 255, 120)
+        end
+
+        if label then
+            label.Text = "Aimlock On"
+            label.TextColor3 = Color3.fromRGB(80, 255, 120)
+        end
+    else
+        FloatButton.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+
+        if stroke then
+            stroke.Color = Color3.fromRGB(0, 100, 255)
+        end
+
+        if label then
+            label.Text = "Aimlock Off"
+            label.TextColor3 = Color3.fromRGB(255, 90, 90)
+        end
+    end
+end
+--
+
+local function setButtonOn(value)
+    ButtonOn = value
+    CurrentTarget = nil
+    CamLockDist = nil
+    updateButtonLook()
+    refresh()
+end
+--
+
+local function destroyButton()
+    if FloatDragConn then
+        FloatDragConn:Disconnect()
+        FloatDragConn = nil
+    end
+
+    if FloatGui then
+        FloatGui:Destroy()
+        FloatGui = nil
+        FloatButton = nil
+    end
+end
+--
+
+local function createButton()
+    if FloatGui then
+        return
+    end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "KillerLockButton"
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    gui.DisplayOrder = 998
+
+    local parented = pcall(function()
+        gui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+    end)
+
+    if not parented or not gui.Parent then
+        gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+
+    local button = Instance.new("TextButton")
+    button.Name = "LockButton"
+    button.Size = UDim2.fromOffset(Settings.ButtonSize, Settings.ButtonSize)
+    button.Position = FloatPosition
+    button.AutoButtonColor = false
+    button.BorderSizePixel = 0
+    button.Font = Enum.Font.GothamBold
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.Text = "LOCK"
+    button.Parent = gui
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(1, 0)
+    corner.Parent = button
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 5
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = button
+
+    local state = Instance.new("TextLabel")
+    state.Name = "State"
+    state.AnchorPoint = Vector2.new(0.5, 0)
+    state.Position = UDim2.new(0.5, 0, 1, 2)
+    state.BackgroundTransparency = 1
+    state.Font = Enum.Font.GothamBold
+    state.TextStrokeTransparency = 0
+    state.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    state.ZIndex = 3
+    state.Parent = button
+
+    FloatGui = gui
+    FloatButton = button
+    updateButtonLook()
+
+    -- toque corto = activar/desactivar
+    -- mantener presionado y arrastrar = mover
+    local activeInput = nil
+    local dragging = false
+    local cancelled = false
+    local holdId = 0
+    local dragStart = nil
+    local startPos = nil
+
+    button.InputBegan:Connect(function(input)
+        if activeInput then
+            return
+        end
+
+        if input.UserInputType ~= Enum.UserInputType.Touch
+            and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+            return
+        end
+
+        activeInput = input
+        dragging = false
+        cancelled = false
+        dragStart = input.Position
+        startPos = button.Position
+        holdId += 1
+
+        local id = holdId
+
+        task.delay(Settings.HoldToMove, function()
+            if activeInput == input and holdId == id
+                and not cancelled and not Settings.LockPosition then
+                dragging = true
+                dragStart = input.Position
+                startPos = button.Position
+                button.BackgroundTransparency = 0.45
+            end
+        end)
+
+        input.Changed:Connect(function()
+            if input.UserInputState ~= Enum.UserInputState.End then
+                return
+            end
+]==])
+print("Parte 15 de 17 guardada")
+-- BODY LOCK V1.1: parte 16 de 17 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
+
+            if activeInput ~= input then
+                return
+            end
+
+            local wasDragging = dragging
+
+            activeInput = nil
+            dragging = false
+            holdId += 1
+            button.BackgroundTransparency = 0
+
+            if wasDragging then
+                FloatPosition = button.Position
+            elseif not cancelled then
+                setButtonOn(not ButtonOn)
+            end
+        end)
+    end)
+
+    FloatDragConn = UserInputService.InputChanged:Connect(function(input)
+        if not activeInput then
+            return
+        end
+
+        local isSameTouch = input == activeInput
+        local isMouse = activeInput.UserInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement
+
+        if not (isSameTouch or isMouse) then
+            return
+        end
+
+        local delta = input.Position - dragStart
+
+        if dragging then
+            button.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        elseif delta.Magnitude > 20 then
+            cancelled = true
+        end
+    end)
+end
+--
+
+local function setMaster(value)
+    Settings.Master = value
+
+    if value and Settings.UseButton then
+        createButton()
+    else
+        destroyButton()
+        ButtonOn = false
+    end
+
+    CurrentTarget = nil
+    refresh()
+end
+--
+
+--==================================================
+-- UI: PESTANA "Killer"
+--==================================================
+
+local Tab = Window:AddTab("Killers", "crosshair")
+local Main = Tab:AddLeftGroupbox("Lock")
+local Target = Tab:AddRightGroupbox("Objetivo")
+
+Main:AddToggle("KL_Master", {
+    Text = "Killer Lock",
+    Tooltip = "Al activarlo aparece el boton flotante. Apagar el boton NO apaga este interruptor.",
+    Default = false,
+    Callback = function(Value)
+        setMaster(Value)
+    end,
+})
+
+Main:AddToggle("KL_UseButton", {
+    Text = "Usar boton flotante",
+    Tooltip = "Apagado: el lock corre siempre que Killer Lock este activo.",
+    Default = true,
+    Callback = function(Value)
+        Settings.UseButton = Value
+        setMaster(Settings.Master)
+    end,
+})
+
+Main:AddToggle("KL_BodyLock", {
+    Text = "Body Lock (cuerpo)",
+    Tooltip = "Gira tu cuerpo hacia el survivor.",
+    Default = true,
+    Callback = function(Value)
+        Settings.BodyLock = Value
+        refresh()
+    end,
+})
+
+Main:AddToggle("KL_CamLock", {
+    Text = "Camlock (camara)",
+    Tooltip = "Apunta tu camara al survivor.",
+    Default = true,
+    Callback = function(Value)
+        Settings.CamLock = Value
+        refresh()
+    end,
+})
+
+Main:AddSlider("KL_ButtonSize", {
+    Text = "Tamano del boton flotante",
+    Default = Settings.ButtonSize,
+    Min = 40,
+    Max = 300,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.ButtonSize = Value
+        updateButtonLook()
+    end,
+})
+
+Main:AddToggle("KL_LockPosition", {
+    Text = "Bloquear posicion del boton",
+    Tooltip = "Apagado: mantenlo presionado y arrastra.",
+    Default = false,
+    Callback = function(Value)
+        Settings.LockPosition = Value
+    end,
+})
+
+Main:AddButton({
+    Text = "Soltar objetivo (elegir otro)",
+    Func = function()
+        CurrentTarget = nil
+    end,
+})
+
+Main:AddToggle("KL_OnlyIfKiller", {
+    Text = "Solo si soy Killer",
+    Default = true,
+    Callback = function(Value)
+        Settings.OnlyIfKiller = Value
+    end,
+})
+
+Main:AddSlider("KL_BodySpeed", {
+    Text = "Velocidad Body Lock",
+    Default = Settings.BodySpeed,
+    Min = 10,
+    Max = 100,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.BodySpeed = Value
+    end,
+})
+
+Main:AddSlider("KL_CamSpeed", {
+    Text = "Velocidad Camlock (100 = instantaneo)",
+    Default = Settings.CamSpeed,
+    Min = 5,
+    Max = 100,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.CamSpeed = Value
+    end,
+})
+
+Main:AddSlider("KL_CamDistance", {
+    Text = "Distancia de camara (0 = automatica)",
+    Default = 0,
+    Min = 0,
+    Max = 80,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.CamDistance = Value
+    end,
+})
+
+Main:AddSlider("KL_Prediction", {
+    Text = "Prediccion base (ms)",
+    Default = math.floor(Settings.Prediction * 1000),
+    Min = 0,
+    Max = 300,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.Prediction = Value / 1000
+    end,
+})
+
+Main:AddToggle("KL_PingComp", {
+    Text = "Compensar ping",
+    Tooltip = "Suma al adelanto un porcentaje de tu ping actual.",
+    Default = true,
+    Callback = function(Value)
+        Settings.PingComp = Value
+    end,
+})
+
+Main:AddSlider("KL_PingPercent", {
+    Text = "Ping compensado (%)",
+    Default = Settings.PingPercent,
+    Min = 0,
+    Max = 200,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.PingPercent = Value
+    end,
+})
+
+Target:AddSlider("KL_MaxRange", {
+    Text = "Rango maximo (studs)",
+    Default = Settings.MaxRange,
+    Min = 10,
+    Max = 300,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.MaxRange = Value
+    end,
+})
+
+Target:AddDropdown("KL_TargetMode", {
+    Text = "Elegir objetivo por",
+    Values = {"Distancia", "Cruz (centro)"},
+    Default = 1,
+    Callback = function(Value)
+        Settings.TargetMode = Value
+    end,
+})
+
+Target:AddDropdown("KL_AimPart", {
+    Text = "Apuntar a",
+    Values = {"Torso", "Cabeza"},
+    Default = 1,
+    Callback = function(Value)
+        Settings.AimPart = Value
+    end,
+})
+
+Target:AddToggle("KL_OnScreenOnly", {
+    Text = "Solo si esta en pantalla",
+    Default = false,
+    Callback = function(Value)
+        Settings.OnScreenOnly = Value
+    end,
+})
+
+Target:AddToggle("KL_WallCheck", {
+    Text = "Ignorar si hay pared",
+    Default = false,
+    Callback = function(Value)
+        Settings.WallCheck = Value
+    end,
+})
+
+Target:AddButton({
+    Text = "Debug (consola)",
+    Func = function()
+        local camera = Workspace.CurrentCamera
+        local character = LocalPlayer.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+
+        print("===== KILLER LOCK DEBUG =====")
+        print("Soy Killer:", amIKiller())
+        print("Survivors:", #getSurvivors())
+        print("Objetivo:", CurrentTarget and CurrentTarget:GetFullName() or "ninguno")
+        print("Camara Scriptable:", CamScripted)
+        print("Tipo de camara:", camera and tostring(camera.CameraType))
+        print("Distancia guardada:", CamLockDist)
+        print("Ping (ms):", math.floor(PingSeconds * 1000))
+
+        if camera and root then
+            print("Distancia real camara-personaje:",
+                math.floor((camera.CFrame.Position - root.Position).Magnitude * 10) / 10)
+        end
+
+        print("=============================")
+
+        notify("Info enviada a la consola.")
+    end,
+})
+
+-- limpieza propia al descargar el script (no depende del Body Lock)
+pcall(function()
+    Library:OnUnload(function()
+        destroyButton()
+        Settings.Master = false
+        ButtonOn = false
+        refresh()
+    end)
+end)
+
+end)
+
+if not killersOk then
+    warn("[KILLERS] Error al cargar la pestana:", killersErr)
+end
+
+--==================================================
 -- PESTANA AJUSTES
 --==================================================
 
@@ -4134,6 +5121,10 @@ NotifyGroup:AddToggle("NotifyCustom", {
         NotifySettings.Custom = Value
     end,
 })
+]==])
+print("Parte 16 de 17 guardada")
+-- BODY LOCK V1.1: parte 17 de 17 (pegar y ejecutar en orden)
+appendfile("BodyLock.lua", [==[
 
 NotifyGroup:AddSlider("NotifyTime", {
     Text = "Duracion (segundos)",
@@ -4165,10 +5156,6 @@ NotifyGroup:AddButton({
         NotifyFn("Asi se ve una notificacion.")
     end,
 })
-]==])
-print("Parte 13 de 14 guardada")
--- BODY LOCK V1.0: parte 14 de 14 (pegar y ejecutar en orden)
-appendfile("BodyLock.lua", [==[
 
 --==================================================
 -- UI SETTINGS DE OBSIDIAN (menu, tema, configs)
@@ -4264,11 +5251,11 @@ if not addonsOk then
     warn("[BODY LOCK] Temas/configs no disponibles:", addonsErr)
 end
 
-print("BODY LOCK V1.0 cargado.")
+print("BODY LOCK V1.1 cargado.")
 
-NotifyFn("V1.0 cargado correctamente.")
+NotifyFn("V1.1 cargado correctamente.")
 ]==])
-print("Parte 14 de 14 guardada")
+print("Parte 17 de 17 guardada")
 
 local fn, err = loadstring(readfile("BodyLock.lua"))
 if fn then
