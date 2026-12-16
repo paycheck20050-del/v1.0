@@ -3350,7 +3350,7 @@ MainGroup:AddToggle("AutoOneShot", {
 })
 
 MainGroup:AddToggle("LearnOneShot", {
-    Text = "Aprender skins de Chance",
+    Text = "Skin Scanner",
     Tooltip = "Aprende solo la animacion del One Shot de cada skin de Chance cuando lo usas. Se guarda y no hay que pegar IDs. Viene activado.",
     Default = Config.LearnEnabled,
 
@@ -3360,7 +3360,7 @@ MainGroup:AddToggle("LearnOneShot", {
 })
 
 MainGroup:AddSlider("OneShotMinLength", {
-    Text = "Duracion minima del One Shot (s)",
+    Text = "One Shot Time [Min]",
     Tooltip = "Las animaciones mas cortas (Coin Flip, Hat Fix) se ignoran.",
     Default = Config.OneShotMinLength,
     Min = 0.2,
@@ -3373,7 +3373,7 @@ MainGroup:AddSlider("OneShotMinLength", {
 })
 
 MainGroup:AddSlider("OneShotMaxLength", {
-    Text = "Duracion maxima del One Shot (s)",
+    Text = "One Shot Time [Max]",
     Tooltip = "Las animaciones mas largas (Hat Fix, Coin Flip) se ignoran.",
     Default = Config.OneShotMaxLength,
     Min = 0.5,
@@ -3393,7 +3393,7 @@ pcall(function()
 end)
 
 MainGroup:AddSlider("BodyLockSpeed", {
-    Text = "Velocidad de giro",
+    Text = "Aim Speed",
     Default = Config.BodyLockSpeed,
     Min = 10,
     Max = 100,
@@ -3405,7 +3405,7 @@ MainGroup:AddSlider("BodyLockSpeed", {
 })
 
 MainGroup:AddSlider("PredictionTime", {
-    Text = "Prediccion (ms)",
+    Text = "One Shot Lead (ms)",
     Default = math.floor(Config.PredictionTime * 1000),
     Min = 0,
     Max = 300,
@@ -3417,7 +3417,7 @@ MainGroup:AddSlider("PredictionTime", {
 })
 
 MainGroup:AddSlider("MaxRange", {
-    Text = "Rango maximo (studs)",
+    Text = "One Shot Range",
     Default = Config.MaxRange,
     Min = 20,
     Max = 300,
@@ -3429,7 +3429,7 @@ MainGroup:AddSlider("MaxRange", {
 })
 
 MainGroup:AddSlider("FinalSnap", {
-    Text = "Snap final (segundos)",
+    Text = "Final Snap",
     Default = Config.FinalSnapTime,
     Min = 0.05,
     Max = 1.5,
@@ -3441,7 +3441,7 @@ MainGroup:AddSlider("FinalSnap", {
 })
 
 MainGroup:AddSlider("AccelFactor", {
-    Text = "Anticipacion de giros",
+    Text = "Turn Anticipation",
     Default = Config.AccelFactor,
     Min = 0,
     Max = 2,
@@ -4211,7 +4211,7 @@ local Main = Tab:AddLeftGroupbox("Lock")
 local Target = Tab:AddRightGroupbox("Objetivo")
 
 Main:AddToggle("KL_Master", {
-    Text = "Killer Lock",
+    Text = "Killer Aimlock",
     Tooltip = "Al activarlo aparece el boton flotante. Apagar el boton NO apaga este interruptor.",
     Default = false,
     Callback = function(Value)
@@ -4220,7 +4220,7 @@ Main:AddToggle("KL_Master", {
 })
 
 Main:AddToggle("KL_UseButton", {
-    Text = "Usar boton flotante",
+    Text = "Aimlock Button",
     Tooltip = "Apagado: el lock corre siempre que Killer Lock este activo.",
     Default = true,
     Callback = function(Value)
@@ -4230,7 +4230,7 @@ Main:AddToggle("KL_UseButton", {
 })
 
 Main:AddToggle("KL_BodyLock", {
-    Text = "Body Lock (cuerpo)",
+    Text = "Aimlock [Body]",
     Tooltip = "Gira tu cuerpo hacia el survivor.",
     Default = true,
     Callback = function(Value)
@@ -4240,7 +4240,7 @@ Main:AddToggle("KL_BodyLock", {
 })
 
 Main:AddToggle("KL_CamLock", {
-    Text = "Camlock (camara)",
+    Text = "Aimlock [Camera]",
     Tooltip = "Apunta tu camara al survivor.",
     Default = true,
     Callback = function(Value)
@@ -4250,7 +4250,7 @@ Main:AddToggle("KL_CamLock", {
 })
 
 Main:AddSlider("KL_ButtonSize", {
-    Text = "Tamano del boton flotante",
+    Text = "Button Size",
     Default = Settings.ButtonSize,
     Min = 40,
     Max = 300,
@@ -4286,7 +4286,7 @@ Main:AddToggle("KL_OnlyIfKiller", {
 })
 
 Main:AddSlider("KL_BodySpeed", {
-    Text = "Velocidad Body Lock",
+    Text = "Body Speed",
     Default = Settings.BodySpeed,
     Min = 10,
     Max = 100,
@@ -4297,7 +4297,7 @@ Main:AddSlider("KL_BodySpeed", {
 })
 
 Main:AddSlider("KL_CamSpeed", {
-    Text = "Velocidad Camlock (100 = instantaneo)",
+    Text = "Camera Speed",
     Default = Settings.CamSpeed,
     Min = 5,
     Max = 100,
@@ -4308,7 +4308,7 @@ Main:AddSlider("KL_CamSpeed", {
 })
 
 Main:AddSlider("KL_CamDistance", {
-    Text = "Distancia de camara (0 = automatica)",
+    Text = "Camera Distance",
     Default = 0,
     Min = 0,
     Max = 80,
@@ -4330,7 +4330,7 @@ Main:AddSlider("KL_Prediction", {
 })
 
 Main:AddToggle("KL_PingComp", {
-    Text = "Compensar ping",
+    Text = "Ping Fix",
     Tooltip = "Suma al adelanto un porcentaje de tu ping actual.",
     Default = true,
     Callback = function(Value)
@@ -4339,7 +4339,7 @@ Main:AddToggle("KL_PingComp", {
 })
 
 Main:AddSlider("KL_PingPercent", {
-    Text = "Ping compensado (%)",
+    Text = "Ping Fix [%]",
     Default = Settings.PingPercent,
     Min = 0,
     Max = 200,
@@ -4361,7 +4361,7 @@ Target:AddSlider("KL_MaxRange", {
 })
 
 Target:AddDropdown("KL_TargetMode", {
-    Text = "Elegir objetivo por",
+    Text = "Target Mode",
     Values = {"Distancia", "Cruz (centro)"},
     Default = 1,
     Callback = function(Value)
@@ -4370,7 +4370,7 @@ Target:AddDropdown("KL_TargetMode", {
 })
 
 Target:AddDropdown("KL_AimPart", {
-    Text = "Apuntar a",
+    Text = "Aimlock Part",
     Values = {"Torso", "Cabeza"},
     Default = 1,
     Callback = function(Value)
@@ -4379,7 +4379,7 @@ Target:AddDropdown("KL_AimPart", {
 })
 
 Target:AddToggle("KL_OnScreenOnly", {
-    Text = "Solo si esta en pantalla",
+    Text = "On-Screen Only",
     Default = false,
     Callback = function(Value)
         Settings.OnScreenOnly = Value
@@ -4387,7 +4387,7 @@ Target:AddToggle("KL_OnScreenOnly", {
 })
 
 Target:AddToggle("KL_WallCheck", {
-    Text = "Ignorar si hay pared",
+    Text = "Wall Check",
     Default = false,
     Callback = function(Value)
         Settings.WallCheck = Value
@@ -4420,7 +4420,7 @@ local ESPInfo = ESPTab:AddRightGroupbox("Informacion")
 local ESPStyle = ESPTab:AddLeftGroupbox("Estilo")
 
 ESPMain:AddToggle("ESPEnabled", {
-    Text = "Activar ESP",
+    Text = "ESP",
     Tooltip = "Funciona aparte del Body Lock y del Aimlock.",
     Default = false,
 
@@ -4430,7 +4430,7 @@ ESPMain:AddToggle("ESPEnabled", {
 })
 
 ESPMain:AddToggle("ESPKillers", {
-    Text = "Mostrar Killers",
+    Text = "ESP [Killers]",
     Default = true,
 
     Callback = function(Value)
@@ -4439,7 +4439,7 @@ ESPMain:AddToggle("ESPKillers", {
 })
 
 ESPMain:AddToggle("ESPSurvivors", {
-    Text = "Mostrar Survivors",
+    Text = "ESP [Survivors]",
     Default = true,
 
     Callback = function(Value)
@@ -4448,7 +4448,7 @@ ESPMain:AddToggle("ESPSurvivors", {
 })
 
 ESPMain:AddToggle("ESPGenerators", {
-    Text = "Mostrar Generadores",
+    Text = "ESP [Generators]",
     Tooltip = "Resalta los generadores y su progreso.",
     Default = false,
 
@@ -4458,7 +4458,7 @@ ESPMain:AddToggle("ESPGenerators", {
 })
 
 ESPMain:AddToggle("ESPMedkits", {
-    Text = "Mostrar Botiquines",
+    Text = "Medkits",
     Default = false,
 
     Callback = function(Value)
@@ -4468,7 +4468,7 @@ ESPMain:AddToggle("ESPMedkits", {
 })
 
 ESPMain:AddToggle("ESPColas", {
-    Text = "Mostrar Bloxy Colas",
+    Text = "Bloxy Colas",
     Default = false,
 
     Callback = function(Value)
@@ -4478,7 +4478,7 @@ ESPMain:AddToggle("ESPColas", {
 })
 
 ESPMain:AddToggle("ESPPlants", {
-    Text = "Rango plantas de Azure",
+    Text = "Plant Radar [Azure]",
     Tooltip = "Circulo en el suelo. Solo en partida (Map.Ingame).",
     Default = false,
 
@@ -4489,7 +4489,7 @@ ESPMain:AddToggle("ESPPlants", {
 })
 
 ESPMain:AddToggle("ESPGifts", {
-    Text = "Mostrar Regalos",
+    Text = "Gifts",
     Tooltip = "Regalos en partida (por nombre o por ProximityPrompt).",
     Default = false,
 
@@ -4510,7 +4510,7 @@ ESPMain:AddToggle("EventAutoRadius", {
 })
 
 ESPMain:AddToggle("EventStrictPlants", {
-    Text = "Filtro estricto de plantas",
+    Text = "Plant Filter [Strict]",
     Tooltip = "Solo plantas con prompt, hitbox, sensor o atributos. Si no sale ninguna, apagalo.",
     Default = false,
 
@@ -4533,7 +4533,7 @@ ESPMain:AddSlider("EventPlantRadius", {
 })
 
 ESPMain:AddSlider("EventScanRate", {
-    Text = "Intervalo de escaneo (s)",
+    Text = "Scan Rate (s)",
     Tooltip = "Escaneo de respaldo. Las plantas nuevas se detectan al instante por evento.",
     Default = EventSettings.ScanRate,
     Min = 2,
@@ -4590,7 +4590,7 @@ ESPMain:AddButton({
 })
 
 ESPInfo:AddToggle("ESPShowRole", {
-    Text = "Rol",
+    Text = "Role",
     Tooltip = "Personaje del jugador (Chance, Slasher, etc.).",
     Default = true,
 
@@ -4600,7 +4600,7 @@ ESPInfo:AddToggle("ESPShowRole", {
 })
 
 ESPInfo:AddToggle("ESPShowName", {
-    Text = "Nombre de usuario",
+    Text = "Username",
     Default = true,
 
     Callback = function(Value)
@@ -4609,7 +4609,7 @@ ESPInfo:AddToggle("ESPShowName", {
 })
 
 ESPInfo:AddToggle("ESPShowDistance", {
-    Text = "Distancia",
+    Text = "Distance",
     Default = true,
 
     Callback = function(Value)
@@ -4634,7 +4634,7 @@ ESPStyle:AddToggle("ESPHighlight", {
 })
 
 ESPStyle:AddSlider("ESPTextSize", {
-    Text = "Tamano del texto",
+    Text = "Text Size",
     Default = ESPSettings.TextSize,
     Min = 8,
     Max = 24,
@@ -4777,7 +4777,7 @@ local StaminaGroup = StaminaTab:AddLeftGroupbox("Estamina")
 local StaminaInfo = StaminaTab:AddRightGroupbox("Informacion")
 
 StaminaGroup:AddToggle("StaminaInfinite", {
-    Text = "Estamina inf",
+    Text = "Stamina [Infinite]",
     Tooltip = "Tu estamina nunca baja, sea cual sea el maximo.",
     Default = false,
 
@@ -4787,7 +4787,7 @@ StaminaGroup:AddToggle("StaminaInfinite", {
 })
 
 StaminaGroup:AddToggle("StaminaCustom", {
-    Text = "Usar valores personalizados",
+    Text = "Stamina [Custom]",
     Tooltip = "Aplica en tiempo real los valores de abajo. Al apagarlo vuelven los originales.",
     Default = false,
 
@@ -4797,7 +4797,7 @@ StaminaGroup:AddToggle("StaminaCustom", {
 })
 
 StaminaGroup:AddInput("StaminaMax", {
-    Text = "Estamina maxima",
+    Text = "Max Stamina",
     Default = tostring(StaminaSettings.Max),
     Numeric = true,
     Finished = true,
@@ -4837,7 +4837,7 @@ StaminaGroup:AddSlider("StaminaGain", {
 })
 
 StaminaGroup:AddSlider("StaminaSpeed", {
-    Text = "Velocidad al correr",
+    Text = "Run Speed",
     Default = math.clamp(StaminaSettings.Speed, 8, 300),
     Min = 8,
     Max = 300,
@@ -4879,7 +4879,7 @@ local SettingsTab = Window:AddTab("Ajustes", "settings")
 local NotifyGroup = SettingsTab:AddLeftGroupbox("Notificaciones")
 
 NotifyGroup:AddToggle("NotifyCustom", {
-    Text = "Notificaciones personalizadas",
+    Text = "Notifications [Custom]",
     Tooltip = "Apagado usa las notificaciones normales del menu.",
     Default = true,
 
