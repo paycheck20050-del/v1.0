@@ -3361,7 +3361,7 @@ MainGroup:AddToggle("LearnOneShot", {
 
 MainGroup:AddSlider("OneShotMinLength", {
     Text = "Duracion minima del One Shot (s)",
-    Tooltip = "Las animaciones mas cortas (Coin Flip, Hat Fix) se ignoran. Usa 'Medir animaciones' para ver cuanto dura cada una.",
+    Tooltip = "Las animaciones mas cortas (Coin Flip, Hat Fix) se ignoran.",
     Default = Config.OneShotMinLength,
     Min = 0.2,
     Max = 3,
@@ -3374,7 +3374,7 @@ MainGroup:AddSlider("OneShotMinLength", {
 
 MainGroup:AddSlider("OneShotMaxLength", {
     Text = "Duracion maxima del One Shot (s)",
-    Tooltip = "Las animaciones mas largas (Hat Fix, Coin Flip) se ignoran. Usa 'Medir animaciones' para ver cuanto dura cada una.",
+    Tooltip = "Las animaciones mas largas (Hat Fix, Coin Flip) se ignoran.",
     Default = Config.OneShotMaxLength,
     Min = 0.5,
     Max = 3,
@@ -3382,22 +3382,6 @@ MainGroup:AddSlider("OneShotMaxLength", {
 
     Callback = function(Value)
         Config.OneShotMaxLength = Value
-    end,
-})
-
-MainGroup:AddButton({
-    Text = "Medir animaciones de Chance (30 s)",
-
-    Func = function()
-        OneShotTools.measure(30)
-    end,
-})
-
-MainGroup:AddButton({
-    Text = "Borrar One Shot aprendidos",
-
-    Func = function()
-        OneShotTools.clear()
     end,
 })
 
