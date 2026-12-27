@@ -435,8 +435,10 @@ Config.IgnoredItems = {
 }
 
 -- true si tienes uno de esos objetos en la mano
-function Config.HoldingItem()
-    local character = game:GetService("Players").LocalPlayer.Character
+Config.ItemSeen = setmetatable({}, {__mode = "k"})
+
+function Config.HoldingItem(model)
+    local character = model or game:GetService("Players").LocalPlayer.Character
     if not character then return false end
 
     for _, child in ipairs(character:GetChildren()) do
@@ -445,13 +447,16 @@ function Config.HoldingItem()
 
             for _, word in ipairs(Config.IgnoredItems) do
                 if string.find(name, word, 1, true) then
+                    Config.ItemSeen[character] = os.clock()
                     return true
                 end
             end
         end
     end
 
-    return false
+    -- el objeto se gasta antes de que acabe la animacion
+    local last = Config.ItemSeen[character]
+    return last ~= nil and os.clock() - last < 1
 end
 
 local function isOneShotTrack(track)
@@ -5236,16 +5241,14 @@ end
     local RunService = game:GetService("RunService")
     local tab = Library.HubAutoTab
     local box = tab:AddLeftGroupbox("Auto Raging Pace")
-    local triggerBox = tab:AddRightGroupbox("Triggers")
-    local farBox = tab:AddRightGroupbox("From Far")
     local status = box:AddLabel("Status: off", true)
 
     local enabled = false
     local connection = nil
     local button, lastPress = nil, 0
     local meleeRange, farRange = 40, 200
-    local extraIds = {}
-    local durationMatch = true
+    local extraIds = {} -- IDs aprendidos por el Skin Scanner (interno)
+    local durationMatch = true -- fijo: tambien detecta skins nuevas por duracion
     local trackState = setmetatable({}, {__mode = "k"})
     local lastText, holdUntil = "", 0
 
@@ -5522,6 +5525,10 @@ end
 
                         st.position = position
 
+                        if Config.HoldingItem(model) then
+                            st.decided = true
+                        end
+
                         -- el largo puede tardar unos frames en cargar: se decide
                         -- en cuanto coincide o a los 0.5 s
                         if not st.decided then
@@ -5551,77 +5558,111 @@ end
     end
 
     --==================================================
-    -- CAPTURA: imprime las animaciones de los survivors
+    -- SKIN SCANNER (interno, siempre activo, sin opciones)
+    -- Escanea las animaciones de todos los survivors: si una animacion
+    -- de accion dura lo mismo que una habilidad conocida (punch, parry,
+    -- charge, slash...) y se repite, aprende su ID para siempre.
     --==================================================
 
-    local capturing = false
+    local DataFile = "NightfallRagingPace.json"
+    local HttpService = game:GetService("HttpService")
+    local learnSeen = setmetatable({}, {__mode = "k"})
+    local learnCount = {}
 
-    local function capture(seconds)
-        if capturing then
-            return
-        end
+    local function saveLearned()
+        pcall(function()
+            local list = {}
 
-        capturing = true
-        print("===== SURVIVOR ANIMATION CAPTURE =====")
-        Library:Notify({
-            Title = "Raging Pace",
-            Description = "Capturing " .. seconds .. " s: use the abilities.",
-            Time = 3,
-        })
-
-        task.spawn(function()
-            local prev = {}
-            local finish = os.clock() + seconds
-
-            while os.clock() < finish do
-                local folder = workspace:FindFirstChild("Players")
-                local survivors = folder and folder:FindFirstChild("Survivors")
-                local current = {}
-
-                for _, model in ipairs(survivors and survivors:GetChildren() or {}) do
-                    local humanoid = model:FindFirstChildOfClass("Humanoid")
-                    local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-
-                    for _, track in ipairs(animator and animator:GetPlayingAnimationTracks() or {}) do
-                        current[track] = true
-
-                        if not prev[track] and isActionTrack(track) then
-                            task.spawn(function()
-                                local waited = 0
-
-                                while track.Length <= 0 and waited < 0.4 do
-                                    waited += task.wait()
-                                end
-
-                                local animation = track.Animation
-                                local def = survivorDef(model)
-
-                                print(string.format(
-                                    "%s | %s | %s | %.2f s | %s | triggers: %s",
-                                    model.Name,
-                                    animation and animation.Name or track.Name,
-                                    animation and animation.AnimationId or "?",
-                                    track.Length,
-                                    tostring(track.Priority),
-                                    tostring(def and matches(def, track) or false)
-                                ))
-                            end)
-                        end
-                    end
-                end
-
-                prev = current
-                task.wait()
+            for id in pairs(extraIds) do
+                list[#list + 1] = id
             end
 
-            print("===== END OF CAPTURE =====")
-            Library:Notify({Title = "Raging Pace", Description = "Capture finished: check the console.", Time = 3})
-            capturing = false
+            writefile(DataFile, HttpService:JSONEncode(list))
         end)
     end
 
+    pcall(function()
+        if isfile and isfile(DataFile) then
+            for _, id in ipairs(HttpService:JSONDecode(readfile(DataFile))) do
+                extraIds[id] = true
+            end
+        end
+    end)
+
+    local function scanSkins()
+        local folder = workspace:FindFirstChild("Players")
+        local survivors = folder and folder:FindFirstChild("Survivors")
+        local learned = false
+
+        for _, model in ipairs(survivors and survivors:GetChildren() or {}) do
+            local def = survivorDef(model)
+            local humanoid = model:FindFirstChildOfClass("Humanoid")
+            local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+
+            if def and animator and Config.HoldingItem(model) then
+                for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                    local animation = track.Animation
+                    local id = animation and animation.AnimationId
+
+                    if id and isActionTrack(track) then
+                        -- no contar esta reproduccion
+                        learnSeen[track] = track.TimePosition
+
+                        if extraIds[id] then
+                            extraIds[id] = nil
+                            learnCount[id] = nil
+                            learned = true -- guardar el cambio
+                        end
+                    end
+                end
+            elseif def and animator then
+                for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                    local animation = track.Animation
+                    local id = animation and animation.AnimationId
+
+                    if id and id ~= "" and isActionTrack(track)
+                        and track.Length > 0
+                        and not def.ids[id] and not extraIds[id] then
+                        local position = track.TimePosition
+                        local last = learnSeen[track]
+
+                        -- cuenta cada vez que la animacion empieza de nuevo
+                        if not last or position < last - 0.1 then
+                            for _, range in ipairs(def.ranges) do
+                                if track.Length >= range[1]
+                                    and track.Length <= range[2] then
+                                    learnCount[id] = (learnCount[id] or 0) + 1
+                                    break
+                                end
+                            end
+                        end
+
+                        learnSeen[track] = position
+
+                        -- la ve dos veces: es una habilidad, no casualidad
+                        if (learnCount[id] or 0) >= 2 then
+                            extraIds[id] = true
+                            learned = true
+                        end
+                    end
+                end
+            end
+        end
+
+        if learned then
+            saveLearned()
+        end
+    end
+
+    task.spawn(function()
+        while not Library.Unloaded do
+            pcall(scanSkins)
+            task.wait(0.25)
+        end
+    end)
+
     --==================================================
-    -- INTERFAZ
+    -- INTERFAZ (solo el interruptor)
     --==================================================
 
     box:AddToggle("RP_AutoRagingPace", {
@@ -5649,69 +5690,6 @@ end
             end)
         end,
     })
-
-    box:AddSlider("RP_MeleeRange", {
-        Text = "Ability range", Default = 40, Min = 10, Max = 100,
-        Rounding = 0, Suffix = " studs",
-        Tooltip = "Melee abilities only trigger inside this distance.",
-        Callback = function(Value) meleeRange = Value end,
-    })
-
-    box:AddSlider("RP_FarRange", {
-        Text = "Far range", Default = 200, Min = 50, Max = 300,
-        Rounding = 0, Suffix = " studs",
-        Tooltip = "Abilities marked in From Far (One Shot, Plasma Ray...) trigger up to this distance.",
-        Callback = function(Value) farRange = Value end,
-    })
-
-    box:AddToggle("RP_DurationMatch", {
-        Text = "Match by duration (skins)",
-        Default = true,
-        Tooltip = "Also triggers on animations with the same duration as the captured ones (skins with another ID). Turn it off if it triggers too often.",
-        Callback = function(Value) durationMatch = Value end,
-    })
-
-    box:AddInput("RP_ExtraIds", {
-        Text = "Extra animation IDs",
-        Default = "",
-        Placeholder = "e.g. 123456789, 987654321",
-        Finished = true,
-        Tooltip = "Comma-separated IDs (numbers only). That animation triggers on any survivor in the list.",
-        Callback = function(Value)
-            extraIds = {}
-
-            for number in string.gmatch(Value or "", "%d+") do
-                extraIds["rbxassetid://" .. number] = true
-            end
-        end,
-    })
-
-    box:AddButton({
-        Text = "Capture survivor animations (30 s)",
-        Func = function()
-            capture(30)
-        end,
-    })
-
-    for _, id in ipairs(Order) do
-        local def = Triggers[id]
-
-        triggerBox:AddToggle("RP_Trigger_" .. id, {
-            Text = def.name,
-            Default = def.enabled,
-            Callback = function(Value)
-                def.enabled = Value
-            end,
-        })
-
-        farBox:AddToggle("RP_Far_" .. id, {
-            Text = def.name,
-            Default = def.far,
-            Callback = function(Value)
-                def.far = Value
-            end,
-        })
-    end
 
     pcall(function()
         Library:OnUnload(function()
