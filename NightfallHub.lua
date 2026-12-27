@@ -1,3 +1,6 @@
+-- todo va en una funcion para poder recargar al cambiar de idioma
+local function NightfallMain()
+
 --==================================================
 -- NIGHTFALL HUB v0.3 (Forsaken)
 -- Survivors | Killers | ESP | Estamina
@@ -5662,7 +5665,7 @@ end
     end)
 
     --==================================================
-    -- INTERFAZ (solo el interruptor)
+    -- INTERFAZ
     --==================================================
 
     box:AddToggle("RP_AutoRagingPace", {
@@ -5688,6 +5691,32 @@ end
             connection = RunService.Heartbeat:Connect(function()
                 pcall(step)
             end)
+        end,
+    })
+
+    box:AddSlider("RP_MeleeRange", {
+        Text = "Ability range",
+        Tooltip = "Melee abilities only trigger within this distance.",
+        Default = meleeRange,
+        Min = 10,
+        Max = 100,
+        Rounding = 0,
+        Suffix = " studs",
+        Callback = function(Value)
+            meleeRange = Value
+        end,
+    })
+
+    box:AddSlider("RP_FarRange", {
+        Text = "Far range",
+        Tooltip = "Far abilities (One Shot, Plasma Ray) trigger up to this distance.",
+        Default = farRange,
+        Min = 50,
+        Max = 300,
+        Rounding = 0,
+        Suffix = " studs",
+        Callback = function(Value)
+            farRange = Value
         end,
     })
 
@@ -7431,6 +7460,54 @@ pcall(function()
     Library.ToggleKeybind = Library.Options.MenuKeybind
 end)
 
+-- IDIOMA: se guarda y el script se cierra y vuelve a cargar
+;(function()
+    local current = "English"
+    pcall(function()
+        if isfile and isfile("NightfallHub/language.txt") then
+            current = readfile("NightfallHub/language.txt")
+        elseif getgenv and getgenv().NightfallLanguage then
+            current = getgenv().NightfallLanguage
+        end
+    end)
+    Library.HubLanguage = current == "Español" and "Español" or "English"
+
+    local reloading = false
+
+    MenuGroup:AddDropdown("HubLanguage", {
+        Text = "Language / Idioma",
+        Values = {"English", "Español"},
+        Default = Library.HubLanguage,
+        Callback = function(value)
+            if reloading or not value or value == Library.HubLanguage then return end
+            reloading = true
+
+            pcall(function()
+                if getgenv then getgenv().NightfallLanguage = value end
+                if writefile then
+                    if makefolder and isfolder and not isfolder("NightfallHub") then
+                        makefolder("NightfallHub")
+                    end
+                    writefile("NightfallHub/language.txt", value)
+                end
+            end)
+
+            task.spawn(function()
+                -- apagar todo antes de cerrar para que no quede nada corriendo
+                for _, toggle in pairs(Library.Toggles) do
+                    if toggle.Value then
+                        pcall(function() toggle:SetValue(false) end)
+                    end
+                end
+                task.wait(0.5)
+                Library:Unload()
+                task.wait(1)
+                NightfallMain()
+            end)
+        end,
+    })
+end)()
+
 MenuGroup:AddButton("Unload Script", function()
     Library:Unload()
 end)
@@ -7443,7 +7520,7 @@ local addonsOk, addonsErr = pcall(function()
     SaveManager:SetLibrary(Library)
 
     SaveManager:IgnoreThemeSettings()
-    SaveManager:SetIgnoreIndexes({"MenuKeybind"})
+    SaveManager:SetIgnoreIndexes({"MenuKeybind", "HubLanguage"})
 
     ThemeManager:SetFolder("NightfallHub")
     SaveManager:SetFolder("NightfallHub/Forsaken")
@@ -7477,3 +7554,160 @@ end
 print(ScriptInfo.Name .. " v" .. ScriptInfo.Version .. " loaded.")
 
 NotifyFn("v" .. ScriptInfo.Version .. " loaded successfully.")
+
+
+--==================================================
+-- TRADUCCION AL ESPANOL (cambia los textos del menu)
+--==================================================
+
+;(function()
+    if Library.HubLanguage ~= "Español" or not Library.ScreenGui then return end
+
+    local ES = {
+        ["Home"] = "Inicio",
+        ["Updates"] = "Novedades",
+        ["Survivors"] = "Supervivientes",
+        ["Auto"] = "Automático",
+        ["Stamina"] = "Resistencia",
+        ["Farm"] = "Farm",
+        ["Settings"] = "Configuración",
+        ["Copy Invite"] = "Copiar Invitación",
+        ["Perfect Shot"] = "Disparo Perfecto",
+        ["Skin Scanner"] = "Detector de Skins",
+        ["One Shot Time [Min]"] = "Duración del Disparo [Mín.]",
+        ["One Shot Time [Max]"] = "Duración del Disparo [Máx.]",
+        ["Aim Speed"] = "Velocidad de Apuntado",
+        ["One Shot Lead (ms)"] = "Anticipación de Disparo (ms)",
+        ["One Shot Range"] = "Alcance de Disparo",
+        ["Final Snap"] = "Ajuste Final",
+        ["Turn Anticipation"] = "Anticipación de Giro",
+        ["Slash Aimlock"] = "Aimlock Slash",
+        ["Max distance"] = "Distancia máxima",
+        ["Lock time"] = "Tiempo de fijado",
+        ["Auto Slash"] = "Corte Automático",
+        ["Distance"] = "Distancia",
+        ["Debug"] = "Depuración",
+        ["Lock"] = "Fijado",
+        ["Targeting"] = "Objetivos",
+        ["Killer Aimlock"] = "Aimlock de Asesinos",
+        ["Aimlock Button"] = "Botón de Aimlock",
+        ["Aimlock [Body]"] = "Aimlock [Cuerpo]",
+        ["Aimlock [Camera]"] = "Aimlock [Cámara]",
+        ["Button Size"] = "Tamaño del Botón",
+        ["Button Color [Off]"] = "Color del Botón [Apagado]",
+        ["Button Color [On]"] = "Color del Botón [Encendido]",
+        ["Killer Only"] = "Solo si eres Asesino",
+        ["Body Speed"] = "Velocidad del Cuerpo",
+        ["Camera Speed"] = "Velocidad de Cámara",
+        ["Camera Distance"] = "Distancia de Cámara",
+        ["Base Prediction (ms)"] = "Predicción Base (ms)",
+        ["Ping Fix"] = "Corrección de Ping",
+        ["Ping Fix [%]"] = "Corrección de Ping [%]",
+        ["Max Range (studs)"] = "Alcance Máximo (studs)",
+        ["Target Mode"] = "Modo de Objetivo",
+        ["Aimlock Part"] = "Parte a Apuntar",
+        ["On-Screen Only"] = "Solo en Pantalla",
+        ["Wall Check"] = "Detección de Paredes",
+        ["Auto Raging Pace"] = "Raging Pace Automático",
+        ["Ability range"] = "Alcance de Habilidad",
+        ["Far range"] = "Alcance Lejano",
+        ["Info"] = "Información",
+        ["Style"] = "Estilo",
+        ["ESP [Killers]"] = "ESP [Asesinos]",
+        ["ESP [Survivors]"] = "ESP [Supervivientes]",
+        ["ESP [Generators]"] = "ESP [Generadores]",
+        ["ESP [Medkits]"] = "ESP [Botiquines]",
+        ["ESP [Bloxy Colas]"] = "ESP [Bebidas Bloxy]",
+        ["ESP [Gifts]"] = "ESP [Regalos]",
+        ["ESP [Hallucinations] Noli"] = "ESP [Alucinaciones] Noli",
+        ["ESP [Minions]"] = "ESP [Esbirros]",
+        ["ESP [Traps]"] = "ESP [Trampas]",
+        ["ESP [Traps] John Doe"] = "ESP [Trampas] John Doe",
+        ["Scan Rate (s)"] = "Frecuencia de Escaneo (s)",
+        ["Role"] = "Rol",
+        ["Username"] = "Usuario",
+        ["Body Highlight"] = "Resaltado del Personaje",
+        ["Text Size"] = "Tamaño del Texto",
+        ["Color Killer"] = "Color Asesino",
+        ["Color Survivor"] = "Color Superviviente",
+        ["Generator at start"] = "Generador al inicio",
+        ["Generator at half"] = "Generador a la mitad",
+        ["Generator complete"] = "Generador completo",
+        ["Medkit Color"] = "Color Botiquín",
+        ["Color Bloxy Cola"] = "Color Bebida Bloxy",
+        ["Gift Color"] = "Color Regalo",
+        ["Border Color"] = "Color del Borde",
+        ["Hallucination Color"] = "Color de Alucinaciones",
+        ["Color Traps [Taph]"] = "Color Trampas [Taph]",
+        ["Color Traps [John Doe]"] = "Color Trampas [John Doe]",
+        ["Stamina [Infinite]"] = "Resistencia [Infinita]",
+        ["Stamina [Custom]"] = "Resistencia [Personalizada]",
+        ["Max Stamina"] = "Resistencia Máxima",
+        ["Drain Rate"] = "Gasto",
+        ["Regen Rate"] = "Recuperación",
+        ["Run Speed"] = "Velocidad al Correr",
+        ["Farm Settings"] = "Ajustes de Farm",
+        ["Farm Regalos"] = "Farmear Regalos",
+        ["Teleport wait"] = "Espera al teletransportar",
+        ["Interact wait"] = "Espera al interactuar",
+        ["Tries per gift"] = "Intentos por regalo",
+        ["Rescan time"] = "Tiempo de reescaneo",
+        ["Height"] = "Altura",
+        ["Extras"] = "Extras",
+        ["Session Panel"] = "Panel de Sesión",
+        ["Performance Mode (Coming soon)"] = "Modo de Rendimiento (Próximamente)",
+        ["Notifications"] = "Notificaciones",
+        ["Notifications [Custom]"] = "Notificaciones [Personalizadas]",
+        ["Duration (s)"] = "Duración (s)",
+        ["Test Notification"] = "Probar Notificación",
+        ["Menu"] = "Menú",
+        ["Open Keybind Menu"] = "Abrir Menú de Atajos",
+        ["Custom Cursor"] = "Cursor Personalizado",
+        ["Notification Side"] = "Lado de Notificaciones",
+        ["Menu Size (DPI)"] = "Tamaño del Menú (DPI)",
+        ["Menu Keybind"] = "Tecla del Menú",
+        ["Unload Script"] = "Cerrar Script",
+        ["Coming soon"] = "Próximamente",
+        ["Removed"] = "Quitado",
+        ["Coming in v0.4"] = "Próximo en v0.4",
+        ["Bug Fixes"] = "Errores Arreglados",
+        ["Themes"] = "Temas",
+        ["Configuration"] = "Configuración guardada",
+        ["A generator was completed!"] = "¡Se completó un generador!",
+        ["GENERATOR"] = "GENERADOR",
+        ["Survivors, Killers, ESP and Stamina in a single menu."] = "Supervivientes, Asesinos, ESP y Resistencia en un solo menú.",
+        ["Language switch: English, Spanish and more."] = "Cambio de idioma: inglés, español y más.",
+        ["- Fixed Shedletsky Aimlock"] = "- Arreglado el Aimlock de Shedletsky",
+        ["No bug fixes yet. Fixed bugs will be listed here."] = "Todavía no hay errores arreglados. Aquí saldrán.",
+    }
+
+    local function translate(text)
+        if ES[text] then return ES[text] end
+        local welcome = string.match(text, "^Welcome to (.+)%.$")
+        if welcome then return "Bienvenido a " .. welcome .. "." end
+        local version = string.match(text, "^Version (.+)$")
+        if version then return "Versión " .. version end
+        return nil
+    end
+
+    local function hook(object)
+        if not (object:IsA("TextLabel") or object:IsA("TextButton")) then return end
+
+        local function apply()
+            local new = translate(object.Text)
+            if new and new ~= object.Text then object.Text = new end
+        end
+
+        apply()
+        object:GetPropertyChangedSignal("Text"):Connect(apply)
+    end
+
+    for _, object in ipairs(Library.ScreenGui:GetDescendants()) do
+        hook(object)
+    end
+    Library.ScreenGui.DescendantAdded:Connect(hook)
+end)()
+
+end
+
+NightfallMain()
