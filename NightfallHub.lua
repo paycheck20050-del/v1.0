@@ -3374,12 +3374,34 @@ do
     local GREEN = Color3.fromRGB(80, 255, 120)
     local RED = Color3.fromRGB(255, 80, 80)
 
+    -- el color se aplica con RichText (la libreria no lo pisa al refrescar
+    -- el tema) y ademas con TextColor3 como respaldo
     local function addLine(box, text, color)
         local label = box:AddLabel(text, true)
+        local hex = string.format("#%02X%02X%02X",
+            math.floor(color.R * 255 + 0.5),
+            math.floor(color.G * 255 + 0.5),
+            math.floor(color.B * 255 + 0.5))
+        local rich = '<font color="' .. hex .. '">' .. text .. '</font>'
 
-        pcall(function()
-            label.TextLabel.TextColor3 = color
-        end)
+        local function paint()
+            pcall(function()
+                local textLabel = label.TextLabel
+                textLabel.RichText = true
+                textLabel.TextColor3 = color
+
+                if label.SetText then
+                    label:SetText(rich)
+                else
+                    textLabel.Text = rich
+                end
+            end)
+        end
+
+        paint()
+
+        -- por si el tema se aplica despues de crear el menu
+        task.delay(1.5, paint)
     end
 
     for _, line in ipairs({
