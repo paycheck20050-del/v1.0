@@ -1,5 +1,5 @@
 --==================================================
--- NIGHTFALL HUB v0.1 (Forsaken)
+-- NIGHTFALL HUB v0.3 (Forsaken)
 -- Survivors | Killers | ESP | Estamina
 --==================================================
 
@@ -426,7 +426,39 @@ end
 -- PERFECT SHOT (ONE SHOT)
 --==================================================
 
+-- objetos cuya animacion no es la pistola (nombres sin espacios)
+Config.IgnoredItems = {
+    "medkit", "cola", "bloxiade", "ghostburger", "slateskin", "potion",
+    "epicsauce", "witch", "fruit", "candy", "cookie", "elixir", "drink",
+    "glock", "assaultrifle", "broadsword", "gravitygun", "flashlight",
+    "spraybottle", "greenkey",
+}
+
+-- true si tienes uno de esos objetos en la mano
+function Config.HoldingItem()
+    local character = game:GetService("Players").LocalPlayer.Character
+    if not character then return false end
+
+    for _, child in ipairs(character:GetChildren()) do
+        if child:IsA("Tool") then
+            local name = string.gsub(string.lower(child.Name), "[%s_]", "")
+
+            for _, word in ipairs(Config.IgnoredItems) do
+                if string.find(name, word, 1, true) then
+                    return true
+                end
+            end
+        end
+    end
+
+    return false
+end
+
 local function isOneShotTrack(track)
+    if Config.HoldingItem() then
+        return false
+    end
+
     local animation = track.Animation
 
     if not animation then
@@ -555,6 +587,11 @@ end
 -- o su nombre delata la pistola. Se guarda para las proximas partidas.
 local function tryLearn(track)
     local priority = track.Priority
+
+    -- nunca aprender de un objeto
+    if Config.HoldingItem() then
+        return
+    end
 
     if priority == Enum.AnimationPriority.Core
         or priority == Enum.AnimationPriority.Idle
@@ -969,6 +1006,7 @@ local function ensureESP(model, isKiller)
     highlight.OutlineTransparency = 0
     highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
     highlight.Adornee = model
+    highlight.Archivable = false -- Clone() no copia el ESP a las alucinaciones
     highlight.Parent = model
 
     local billboard = Instance.new("BillboardGui")
@@ -978,6 +1016,7 @@ local function ensureESP(model, isKiller)
     billboard.Size = UDim2.fromOffset(220, 60)
     billboard.StudsOffset = Vector3.new(0, 3.5, 0)
     billboard.MaxDistance = math.huge
+    billboard.Archivable = false -- Clone() no copia el ESP a las alucinaciones
     billboard.Parent = root
 
     local label = Instance.new("TextLabel")
@@ -988,6 +1027,7 @@ local function ensureESP(model, isKiller)
     label.TextColor3 = color
     label.TextStrokeTransparency = 0.4
     label.Text = ""
+    label.Archivable = false
     label.Parent = billboard
 
     data = {
@@ -1090,7 +1130,27 @@ local function scanESP()
             return
         end
 
-        for _, model in ipairs(folder:GetChildren()) do
+        local models = folder:GetChildren()
+
+        -- Las alucinaciones de Noli son copias falsas del killer que NO
+        -- pertenecen a ningun jugador. Solo se muestran los killers reales.
+        -- (Si ninguno pasa el filtro, se muestran todos para no quedar ciegos.)
+        if isKiller then
+            local real = {}
+
+            for _, candidate in ipairs(models) do
+                if candidate:IsA("Model")
+                    and Players:GetPlayerFromCharacter(candidate) then
+                    real[#real + 1] = candidate
+                end
+            end
+
+            if #real > 0 then
+                models = real
+            end
+        end
+
+        for _, model in ipairs(models) do
             if model:IsA("Model") then
                 local data = ensureESP(model, isKiller)
 
@@ -1220,12 +1280,14 @@ local function isGeneratorModel(object)
         return false
     end
 
-    -- ignora submodelos dentro de otro Generator
+    -- ignora submodelos dentro de otro Generator o de un FakeGenerator
     local parent = object.Parent
 
     while parent and parent ~= Workspace do
         if parent:IsA("Model")
-            and string.lower(parent.Name) == "generator" then
+            and (string.lower(parent.Name) == "generator"
+                or string.lower(parent.Name) == "fakegenerator"
+                or parent:GetAttribute("GeneratorType") == "Fake") then
             return false
         end
 
@@ -1383,11 +1445,29 @@ local function scanGenESP()
     local alive = {}
 
     for _, model in ipairs(findGenerators()) do
-        local data = ensureGenESP(model)
+        local progress = getGeneratorProgress(model)
+        GenSettings.Pending = GenSettings.Pending
+            or setmetatable({}, {__mode = "k"})
 
-        if data then
-            alive[model] = true
-            updateGenESP(model, data, myRoot)
+        if progress and progress >= 100 then
+            -- completado: avisar una vez y dejar de marcarlo
+            if GenSettings.Pending[model] then
+                GenSettings.Pending[model] = nil
+                if GenSettings.Notify then
+                    pcall(GenSettings.Notify)
+                end
+            end
+        else
+            if progress then
+                GenSettings.Pending[model] = true
+            end
+
+            local data = ensureGenESP(model)
+
+            if data then
+                alive[model] = true
+                updateGenESP(model, data, myRoot)
+            end
         end
     end
 
@@ -3220,7 +3300,7 @@ end
 -- datos del script (cambia aqui la version y el Discord)
 local ScriptInfo = {
     Name = "NIGHTFALL HUB",
-    Version = "0.2",
+    Version = "0.3",
     Discord = "https://discord.gg/PMenzWWF6r",
 
     -- Bug fixes (en ingles). Se agregan SOLO cuando un bug ya esta arreglado.
@@ -3228,7 +3308,14 @@ local ScriptInfo = {
     BugFixes = {},
 }
 
+-- fondo y color por defecto
+Library.HubBackground = "rbxassetid://119080564480079"
+Library.HubAccent = Color3.fromRGB(0, 110, 255)
+Library.Scheme.AccentColor = Library.HubAccent
+Library.Scheme.BackgroundImage = Library.HubBackground
+
 local Window = Library:CreateWindow({
+    BackgroundImage = Library.HubBackground,
     Title = ScriptInfo.Name,
     Footer = "v" .. ScriptInfo.Version .. " | Forsaken",
     ToggleKeybind = Enum.KeyCode.RightControl,
@@ -3281,12 +3368,47 @@ do
 
     local NewBox = UpdatesTab:AddLeftGroupbox("Version " .. ScriptInfo.Version, "sparkles")
 
-    NewBox:AddLabel("Survivors: Shedletsky (Slash Aimlock and Auto Slash).", true)
-    NewBox:AddLabel("Farm: new tab with Gift Farm and its settings.", true)
-    NewBox:AddLabel("ESP: Medkits, Bloxy Colas and Gifts now use the ESP [..] naming.", true)
-    NewBox:AddLabel("The whole menu is now in English.", true)
+    -- verde = agregado, rojo = quitado
+    local GREEN = Color3.fromRGB(80, 255, 120)
+    local RED = Color3.fromRGB(255, 80, 80)
 
-    local NextBox = UpdatesTab:AddRightGroupbox("Coming in v0.3", "clock")
+    local function addLine(box, text, color)
+        local label = box:AddLabel(text, true)
+
+        pcall(function()
+            label.TextLabel.TextColor3 = color
+        end)
+    end
+
+    for _, line in ipairs({
+        "ESP [Hallucinations] Noli",
+        "ESP [Minions]",
+        "ESP [Traps]",
+        "ESP [Traps] John Doe",
+        "ESP Colors",
+        "Generator completed notification",
+        "Session Panel",
+        "Performance Mode (Coming soon)",
+        "New background and colors",
+        "Auto tab (Auto Raging Pace)",
+        "Aimlock tab",
+        "Chance item filter",
+        "Fixed Shedletsky Aimlock",
+    }) do
+        addLine(NewBox, "+ " .. line, GREEN)
+    end
+
+    local RemovedBox = UpdatesTab:AddRightGroupbox("Removed", "trash-2")
+
+    for _, line in ipairs({
+        "Auto Fried Chicken",
+        "Auto Void Rush",
+        "Auto Wall Grab",
+    }) do
+        addLine(RemovedBox, "- " .. line, RED)
+    end
+
+    local NextBox = UpdatesTab:AddRightGroupbox("Coming in v0.4", "clock")
 
     NextBox:AddLabel("Language switch: English, Spanish and more.", true)
 
@@ -3712,6 +3834,9 @@ MainGroup:AddSlider("AccelFactor", {
             local container = found
             while container.Parent and container.Parent:IsA("GuiObject") do
                 if mentionsOther(container.Parent) then break end
+                -- no subir a marcos grandes: si no, tocar cualquier parte cuenta como Slash
+                local size = container.Parent.AbsoluteSize
+                if size.X > 180 or size.Y > 180 then break end
                 container = container.Parent
             end
 
@@ -4855,10 +4980,15 @@ end
 --
 
 --==================================================
--- UI: PESTANA "Killer"
+-- UI: PESTANA "Aimlock"
 --==================================================
 
-local Tab = Window:AddTab("Killers", "crosshair")
+-- PESTANA "Auto": opciones automaticas
+;(function()
+    Library.HubAutoTab = Window:AddTab("Auto", "bot")
+end)()
+
+local Tab = Window:AddTab("Aimlock", "crosshair")
 local Main = Tab:AddLeftGroupbox("Lock")
 local Target = Tab:AddRightGroupbox("Targeting")
 
@@ -5074,6 +5204,502 @@ end
 -- PESTANA ESP
 --==================================================
 
+-- AUTO RAGING PACE (Slasher)
+-- Se activa cuando un survivor usa su habilidad (no por distancia).
+-- Las animaciones de Forsaken se llaman todas "Animation": se detectan
+-- por ID y, para skins nuevas, por duracion.
+;(function()
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local tab = Library.HubAutoTab
+    local box = tab:AddLeftGroupbox("Auto Raging Pace")
+    local triggerBox = tab:AddRightGroupbox("Triggers")
+    local farBox = tab:AddRightGroupbox("From Far")
+    local status = box:AddLabel("Status: off", true)
+
+    local enabled = false
+    local connection = nil
+    local button, lastPress = nil, 0
+    local meleeRange, farRange = 40, 200
+    local extraIds = {}
+    local durationMatch = true
+    local trackState = setmetatable({}, {__mode = "k"})
+    local lastText, holdUntil = "", 0
+
+    local function idSet(list)
+        local set = {}
+
+        for _, number in ipairs(list) do
+            set["rbxassetid://" .. number] = true
+        end
+
+        return set
+    end
+
+    -- habilidades que activan Raging Pace (IDs sacados de tus capturas).
+    --   far = se activa desde lejos (Far range) | ranges = duraciones en segundos
+    --   que sirven para detectar skins nuevas aunque su ID sea otro.
+    local Triggers = {
+        shedletsky = {
+            name = "Shedletsky Slash", enabled = true, far = false,
+            ids = idSet({"116618003477002", "129350172653792"}),
+            ranges = {{0.95, 1.25}},
+        },
+        guest1337 = {
+            name = "Guest 1337 Charge/Punch/Parry", enabled = true, far = false,
+            ids = idSet({"72722244508749", "87259391926321"}),
+            ranges = {{0.85, 1.0}, {1.4, 1.55}},
+        },
+        twotime = {
+            name = "Two Time Backstab", enabled = true, far = false,
+            ids = idSet({"100725497418533"}),
+            ranges = {{1.1, 1.25}},
+        },
+        janedoe = {
+            name = "Jane Doe Crystal/Hatchet", enabled = true, far = false,
+            ids = idSet({"111918351126361", "106527725058030", "139929602101552"}),
+            ranges = {{0.9, 1.05}, {1.5, 1.6}, {4.6, 4.75}},
+        },
+        chance = {
+            name = "Chance One Shot", enabled = true, far = true,
+            ids = idSet({"76649505662612", "133491532453922", "90499469533503"}),
+            -- el One Shot dura entre estos segundos (Coin Flip y Hat Fix duran menos)
+            ranges = {{0.8, 1.1}},
+        },
+        dusekkar = {
+            name = "Dusekkar Plasma Ray", enabled = true, far = true,
+            ids = idSet({"77894750279891"}),
+            ranges = {{1.9, 2.05}},
+        },
+        veeronica = {
+            name = "Veeronica Skateboard", enabled = true, far = false,
+            ids = idSet({"97256863558942", "126661781025394"}),
+            ranges = {{0.85, 0.95}, {0.45, 0.55}},
+        },
+    }
+
+    local Order = {
+        "shedletsky", "guest1337", "twotime", "janedoe",
+        "chance", "dusekkar", "veeronica",
+    }
+
+    -- mensaje de estado; "hold" = segundos que no lo pisa otro mensaje
+    local function say(text, hold)
+        if not hold and os.clock() < holdUntil then
+            return
+        end
+
+        if hold then
+            holdUntil = os.clock() + hold
+        end
+
+        if text == lastText then
+            return
+        end
+
+        lastText = text
+        pcall(function() status:SetText("Status: " .. text) end)
+    end
+
+    local function findButton(word)
+        local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        for _, object in ipairs(playerGui and playerGui:GetDescendants() or {}) do
+            if object:IsA("GuiObject") and not object:FindFirstAncestor("TouchGui") then
+                local name = string.gsub(string.lower(object.Name), "%s", "")
+                local text = (object:IsA("TextLabel") or object:IsA("TextButton"))
+                    and string.gsub(string.lower(object.Text), "%s", "") or ""
+                if name == word or text == word then
+                    local found = object:IsA("GuiButton") and object
+                        or object:FindFirstAncestorWhichIsA("GuiButton")
+                        or object:FindFirstChildWhichIsA("GuiButton", true)
+                    if found then return found end
+                end
+            end
+        end
+    end
+
+    local function fireSignal(target, name)
+        local fired = 0
+        pcall(function()
+            local signal = target[name]
+            if getconnections then
+                for _, connection in ipairs(getconnections(signal)) do
+                    pcall(connection.Fire, connection)
+                    fired += 1
+                end
+            elseif firesignal then
+                firesignal(signal)
+                fired += 1
+            end
+        end)
+        return fired
+    end
+
+    local function press(target)
+        if fireSignal(target, "Activated") > 0 then return end
+        if fireSignal(target, "MouseButton1Click") > 0 then return end
+        if fireSignal(target, "MouseButton1Down") > 0 then
+            fireSignal(target, "MouseButton1Up")
+            return
+        end
+        pcall(function()
+            local vim = game:GetService("VirtualInputManager")
+            local inset = game:GetService("GuiService"):GetGuiInset()
+            local pos = target.AbsolutePosition + target.AbsoluteSize / 2
+            vim:SendTouchEvent(8, 0, pos.X, pos.Y + inset.Y)
+            vim:SendTouchEvent(8, 2, pos.X, pos.Y + inset.Y)
+        end)
+    end
+
+    -- numero visible dentro del boton = todavia en cooldown
+    local function onCooldown()
+        for _, object in ipairs(button:GetDescendants()) do
+            if object:IsA("TextLabel") and object.Visible and object.TextTransparency < 1
+                and tonumber(object.Text) then
+                return true
+            end
+        end
+        return false
+    end
+
+    --==================================================
+    -- DETECCION DE LA HABILIDAD DEL SURVIVOR
+    --==================================================
+
+    local function normalize(text)
+        return (string.lower(tostring(text)):gsub("[^%w]", ""))
+    end
+
+    -- a que survivor pertenece el modelo (por nombre o atributos del personaje)
+    local function survivorDef(model)
+        local key = normalize(model.Name)
+
+        for _, attribute in ipairs({"Character", "CharacterName", "Role", "Class"}) do
+            local value = model:GetAttribute(attribute)
+            if type(value) == "string" then
+                key = key .. " " .. normalize(value)
+            end
+        end
+
+        for _, id in ipairs(Order) do
+            if string.find(key, id, 1, true) then
+                return Triggers[id], id
+            end
+        end
+
+        return nil
+    end
+
+    local function isActionTrack(track)
+        local priority = track.Priority
+
+        return not track.Looped
+            and priority ~= Enum.AnimationPriority.Core
+            and priority ~= Enum.AnimationPriority.Idle
+            and priority ~= Enum.AnimationPriority.Movement
+    end
+
+    -- true si la animacion es una habilidad de ese survivor
+    local function matches(def, track)
+        local animation = track.Animation
+        local id = animation and animation.AnimationId
+
+        if id and (def.ids[id] or extraIds[id]) then
+            return true
+        end
+
+        -- skins nuevas: otro ID pero la misma duracion
+        if durationMatch and track.Length > 0 then
+            for _, range in ipairs(def.ranges) do
+                if track.Length >= range[1] and track.Length <= range[2] then
+                    return true
+                end
+            end
+        end
+
+        return false
+    end
+
+    local function trigger(def, distance)
+        if os.clock() - lastPress < 2 then
+            return
+        end
+
+        if not button or not button.Parent then
+            button = findButton("ragingpace")
+        end
+
+        if not button then
+            return say("Raging Pace button not found", 3)
+        end
+
+        if onCooldown() then
+            return say("on cooldown (" .. def.name .. ")", 2)
+        end
+
+        lastPress = os.clock()
+        say(string.format("used: %s at %d studs", def.name, math.floor(distance)), 4)
+        press(button)
+    end
+
+    local function slasherRoot()
+        local character = LocalPlayer.Character
+        local folder = character and character.Parent
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+
+        if root and folder and folder.Name == "Killers"
+            and string.find(character.Name, "Slasher", 1, true) then
+            return root
+        end
+
+        return nil
+    end
+
+    local function step()
+        local root = slasherRoot()
+
+        if not root then
+            return say("you are not Slasher in a match")
+        end
+
+        local folder = workspace:FindFirstChild("Players")
+        local survivors = folder and folder:FindFirstChild("Survivors")
+
+        if not survivors then
+            return say("no survivors found")
+        end
+
+        say("waiting for a survivor ability")
+
+        local now = os.clock()
+        local seen = {}
+
+        for _, model in ipairs(survivors:GetChildren()) do
+            local def = survivorDef(model)
+            local part = model:FindFirstChild("HumanoidRootPart")
+            local humanoid = model:FindFirstChildOfClass("Humanoid")
+            local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+
+            if def and def.enabled and part and animator and humanoid.Health > 0 then
+                local distance = (part.Position - root.Position).Magnitude
+                local limit = def.far and farRange or meleeRange
+
+                for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                    if isActionTrack(track) then
+                        seen[track] = true
+
+                        local position = track.TimePosition
+                        local st = trackState[track]
+
+                        -- animacion nueva, o la misma repetida (el tiempo vuelve a 0)
+                        if not st or position < st.position - 0.1 then
+                            st = {started = now - position, position = position, decided = false}
+                            trackState[track] = st
+                        end
+
+                        st.position = position
+
+                        -- el largo puede tardar unos frames en cargar: se decide
+                        -- en cuanto coincide o a los 0.5 s
+                        if not st.decided then
+                            if matches(def, track) then
+                                st.decided = true
+
+                                if distance <= limit then
+                                    trigger(def, distance)
+                                else
+                                    say(string.format("%s too far (%d studs)",
+                                        def.name, math.floor(distance)), 2)
+                                end
+                            elseif now - st.started > 0.5 then
+                                st.decided = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        for track in pairs(trackState) do
+            if not seen[track] then
+                trackState[track] = nil
+            end
+        end
+    end
+
+    --==================================================
+    -- CAPTURA: imprime las animaciones de los survivors
+    --==================================================
+
+    local capturing = false
+
+    local function capture(seconds)
+        if capturing then
+            return
+        end
+
+        capturing = true
+        print("===== SURVIVOR ANIMATION CAPTURE =====")
+        Library:Notify({
+            Title = "Raging Pace",
+            Description = "Capturing " .. seconds .. " s: use the abilities.",
+            Time = 3,
+        })
+
+        task.spawn(function()
+            local prev = {}
+            local finish = os.clock() + seconds
+
+            while os.clock() < finish do
+                local folder = workspace:FindFirstChild("Players")
+                local survivors = folder and folder:FindFirstChild("Survivors")
+                local current = {}
+
+                for _, model in ipairs(survivors and survivors:GetChildren() or {}) do
+                    local humanoid = model:FindFirstChildOfClass("Humanoid")
+                    local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+
+                    for _, track in ipairs(animator and animator:GetPlayingAnimationTracks() or {}) do
+                        current[track] = true
+
+                        if not prev[track] and isActionTrack(track) then
+                            task.spawn(function()
+                                local waited = 0
+
+                                while track.Length <= 0 and waited < 0.4 do
+                                    waited += task.wait()
+                                end
+
+                                local animation = track.Animation
+                                local def = survivorDef(model)
+
+                                print(string.format(
+                                    "%s | %s | %s | %.2f s | %s | triggers: %s",
+                                    model.Name,
+                                    animation and animation.Name or track.Name,
+                                    animation and animation.AnimationId or "?",
+                                    track.Length,
+                                    tostring(track.Priority),
+                                    tostring(def and matches(def, track) or false)
+                                ))
+                            end)
+                        end
+                    end
+                end
+
+                prev = current
+                task.wait()
+            end
+
+            print("===== END OF CAPTURE =====")
+            Library:Notify({Title = "Raging Pace", Description = "Capture finished: check the console.", Time = 3})
+            capturing = false
+        end)
+    end
+
+    --==================================================
+    -- INTERFAZ
+    --==================================================
+
+    box:AddToggle("RP_AutoRagingPace", {
+        Text = "Auto Raging Pace",
+        Tooltip = "Uses Raging Pace when a survivor uses an ability.",
+        Default = false,
+        Callback = function(Value)
+            enabled = Value
+
+            if connection then
+                connection:Disconnect()
+                connection = nil
+            end
+
+            for track in pairs(trackState) do
+                trackState[track] = nil
+            end
+
+            if not Value then
+                return say("off", 0.01)
+            end
+
+            connection = RunService.Heartbeat:Connect(function()
+                pcall(step)
+            end)
+        end,
+    })
+
+    box:AddSlider("RP_MeleeRange", {
+        Text = "Ability range", Default = 40, Min = 10, Max = 100,
+        Rounding = 0, Suffix = " studs",
+        Tooltip = "Melee abilities only trigger inside this distance.",
+        Callback = function(Value) meleeRange = Value end,
+    })
+
+    box:AddSlider("RP_FarRange", {
+        Text = "Far range", Default = 200, Min = 50, Max = 300,
+        Rounding = 0, Suffix = " studs",
+        Tooltip = "Abilities marked in From Far (One Shot, Plasma Ray...) trigger up to this distance.",
+        Callback = function(Value) farRange = Value end,
+    })
+
+    box:AddToggle("RP_DurationMatch", {
+        Text = "Match by duration (skins)",
+        Default = true,
+        Tooltip = "Also triggers on animations with the same duration as the captured ones (skins with another ID). Turn it off if it triggers too often.",
+        Callback = function(Value) durationMatch = Value end,
+    })
+
+    box:AddInput("RP_ExtraIds", {
+        Text = "Extra animation IDs",
+        Default = "",
+        Placeholder = "e.g. 123456789, 987654321",
+        Finished = true,
+        Tooltip = "Comma-separated IDs (numbers only). That animation triggers on any survivor in the list.",
+        Callback = function(Value)
+            extraIds = {}
+
+            for number in string.gmatch(Value or "", "%d+") do
+                extraIds["rbxassetid://" .. number] = true
+            end
+        end,
+    })
+
+    box:AddButton({
+        Text = "Capture survivor animations (30 s)",
+        Func = function()
+            capture(30)
+        end,
+    })
+
+    for _, id in ipairs(Order) do
+        local def = Triggers[id]
+
+        triggerBox:AddToggle("RP_Trigger_" .. id, {
+            Text = def.name,
+            Default = def.enabled,
+            Callback = function(Value)
+                def.enabled = Value
+            end,
+        })
+
+        farBox:AddToggle("RP_Far_" .. id, {
+            Text = def.name,
+            Default = def.far,
+            Callback = function(Value)
+                def.far = Value
+            end,
+        })
+    end
+
+    pcall(function()
+        Library:OnUnload(function()
+            if connection then
+                connection:Disconnect()
+            end
+        end)
+    end)
+end)()
+
+
 local ESPTab = Window:AddTab("ESP", "eye")
 local ESPMain = ESPTab:AddLeftGroupbox("ESP")
 local ESPInfo = ESPTab:AddRightGroupbox("Info")
@@ -5109,10 +5735,15 @@ ESPMain:AddToggle("ESPSurvivors", {
 
 ESPMain:AddToggle("ESPGenerators", {
     Text = "ESP [Generators]",
-    Tooltip = "Highlights generators and their progress.",
+    Tooltip = "Highlights unfinished generators and notifies on completion.",
     Default = false,
 
     Callback = function(Value)
+        -- Library se carga despues de scanGenESP, por eso se conecta aqui
+        GenSettings.Notify = function()
+            Library:Notify({Title = "GENERATOR",
+                Description = "A generator was completed!", Time = 4})
+        end
         setGenESP(Value)
     end,
 })
@@ -5147,6 +5778,541 @@ ESPMain:AddToggle("ESPGifts", {
         refreshEventESP()
     end,
 })
+
+--==================================================
+-- ESP Hallucinations (Noli), Traps (Taph / Builderman),
+-- Traps (John Doe) y Minions
+-- Optimizado: ya no se recorre el mapa entero cada 0.5 s.
+--  * el mapa se indexa UNA vez y despues se escuchan solo los
+--    objetos nuevos (DescendantAdded)
+--  * el nombre se evalua una sola vez por nombre (cache)
+--  * el bucle solo toca los pocos objetos marcados
+--  * no se reescribe ninguna propiedad si no cambio
+--  * el cable de la trampa se calcula una vez, no cada ciclo
+--==================================================
+
+;(function()
+    local function makeESP(cfg)
+        local enabled = false
+        local generation = 0
+        local color = cfg.Color
+        local tracked = {}      -- objetos encontrados por nombre
+        local objects = {}      -- objeto -> sus adornos
+        local connection
+        local nameCache = {}
+
+        local function nameMatches(name)
+            local result = nameCache[name]
+
+            if result == nil then
+                local lower = string.lower(name)
+                result = false
+
+                if not string.find(lower, "effectrange", 1, true) then
+                    if cfg.Exact and cfg.Exact[lower] then
+                        result = true
+                    elseif cfg.Words then
+                        for _, word in ipairs(cfg.Words) do
+                            if string.find(lower, word, 1, true) then
+                                result = true
+                                break
+                            end
+                        end
+                    end
+                end
+
+                nameCache[name] = result
+            end
+
+            return result
+        end
+
+        local function validType(object)
+            if cfg.ModelsOnly then
+                return object:IsA("Model")
+            end
+
+            return object:IsA("Model") or object:IsA("BasePart")
+        end
+
+        local function inScope(object)
+            if cfg.ScanWorkspace and object.Parent == Workspace then
+                return true
+            end
+
+            local map = Workspace:FindFirstChild("Map")
+            local ingame = map and map:FindFirstChild("Ingame")
+
+            return ingame ~= nil and object:IsDescendantOf(ingame)
+        end
+
+        local function consider(object)
+            if tracked[object] or not nameMatches(object.Name)
+                or not validType(object) or not inScope(object) then
+                return
+            end
+
+            -- evita marcar tambien las piezas de adentro
+            local parent = object.Parent
+
+            while parent and parent ~= Workspace do
+                if tracked[parent]
+                    or (validType(parent) and nameMatches(parent.Name)) then
+                    return
+                end
+
+                parent = parent.Parent
+            end
+
+            tracked[object] = true
+        end
+
+        local function index()
+            if cfg.ScanWorkspace then
+                for _, object in ipairs(Workspace:GetChildren()) do
+                    consider(object)
+                end
+            end
+
+            local map = Workspace:FindFirstChild("Map")
+            local ingame = map and map:FindFirstChild("Ingame")
+
+            if ingame then
+                for _, object in ipairs(ingame:GetDescendants()) do
+                    consider(object)
+                end
+            end
+        end
+
+        local function remove(object)
+            local data = objects[object]
+
+            if data then
+                pcall(function() data.Highlight:Destroy() end)
+                pcall(function() data.Billboard:Destroy() end)
+
+                if data.Wire then
+                    pcall(function() data.Wire:Destroy() end)
+                end
+
+                objects[object] = nil
+            end
+        end
+
+        local function clear()
+            for object in pairs(objects) do
+                remove(object)
+            end
+
+            table.clear(tracked)
+        end
+
+        local function stop()
+            if connection then
+                connection:Disconnect()
+                connection = nil
+            end
+
+            clear()
+        end
+
+        -- los dos ganchos del cable (solo se llama al crear la trampa)
+        local function wireEnds(object)
+            local parts = {}
+
+            if object:IsA("BasePart") then
+                parts[1] = object
+            end
+
+            for _, part in ipairs(object:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    parts[#parts + 1] = part
+                end
+            end
+
+            local first, second, span = nil, nil, 0
+
+            for i = 1, #parts do
+                for j = i + 1, #parts do
+                    local length = (parts[i].Position
+                        - parts[j].Position).Magnitude
+
+                    if length > span then
+                        first, second, span =
+                            parts[i].Position, parts[j].Position, length
+                    end
+                end
+            end
+
+            -- si hay una pieza visible y larga, ese es el cable: se usa su eje
+            local best = 0
+            local wireA, wireB
+
+            for _, part in ipairs(parts) do
+                local size = part.Size
+                local long = math.max(size.X, size.Y, size.Z)
+
+                if part.Transparency < 1 and long > best
+                    and long >= span * 0.7 then
+                    local half = Vector3.new(
+                        size.X == long and long / 2 or 0,
+                        (size.X ~= long and size.Y == long) and long / 2 or 0,
+                        (size.X ~= long and size.Y ~= long) and long / 2 or 0)
+
+                    best = long
+                    wireA = part.CFrame:PointToWorldSpace(half)
+                    wireB = part.CFrame:PointToWorldSpace(-half)
+                end
+            end
+
+            if wireA then
+                return wireA, wireB, best
+            end
+
+            if not first then
+                return nil
+            end
+
+            -- sin pieza de cable: se une gancho con gancho, a la misma altura
+            local height = (first.Y + second.Y) / 2
+            first = Vector3.new(first.X, height, first.Z)
+            second = Vector3.new(second.X, height, second.Z)
+
+            return first, second, (first - second).Magnitude
+        end
+
+        local function build(object)
+            local root = object:IsA("BasePart") and object
+                or object:FindFirstChild("HumanoidRootPart")
+                or object.PrimaryPart
+                or object:FindFirstChildWhichIsA("BasePart", true)
+
+            if not root then
+                return nil
+            end
+
+            remove(object)
+
+            local highlight = Instance.new("Highlight")
+            highlight.Name = cfg.Name
+            highlight.FillTransparency = 0.75
+            highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            highlight.Adornee = object
+            highlight.Archivable = false
+            highlight.Parent = object
+
+            local billboard = Instance.new("BillboardGui")
+            billboard.Name = cfg.Name .. "Label"
+            billboard.Adornee = root
+            billboard.AlwaysOnTop = true
+            billboard.Size = UDim2.fromOffset(220, 60)
+            billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+            billboard.Archivable = false
+            billboard.Parent = root
+
+            local label = Instance.new("TextLabel")
+            label.BackgroundTransparency = 1
+            label.Size = UDim2.fromScale(1, 1)
+            label.Font = Enum.Font.GothamBold
+            label.TextStrokeTransparency = 0.4
+            label.Archivable = false
+            label.Parent = billboard
+
+            local data = {
+                Highlight = highlight,
+                Billboard = billboard,
+                Label = label,
+                Root = root,
+                IsWire = cfg.WireWord ~= nil
+                    and string.find(string.lower(object.Name),
+                        cfg.WireWord, 1, true) ~= nil,
+                WireTicks = 0,
+                LastText = "",
+            }
+
+            objects[object] = data
+
+            return data
+        end
+
+        local function updateWire(object, data)
+            local position = data.Root.Position
+
+            -- las primeras veces por si las piezas aun se estan cargando,
+            -- despues solo si la trampa se movio
+            if data.Wire and data.Wire.Parent and data.WireTicks >= 4
+                and data.WirePos
+                and (position - data.WirePos).Magnitude < 0.5 then
+                return
+            end
+
+            data.WireTicks = data.WireTicks + 1
+
+            local first, second, length = wireEnds(object)
+
+            if not first then
+                return
+            end
+
+            if not (data.Wire and data.Wire.Parent) then
+                local wire = Instance.new("BoxHandleAdornment")
+                wire.Adornee = Workspace.Terrain
+                wire.AlwaysOnTop = true
+                wire.ZIndex = 1
+                wire.Color3 = color
+                wire.Archivable = false
+                wire.Parent = data.Root
+                data.Wire = wire
+            end
+
+            data.Wire.CFrame = CFrame.lookAt((first + second) / 2, second)
+            data.Wire.Size = Vector3.new(0.2, 0.2, length)
+            data.WirePos = position
+        end
+
+        local function update(object, title, myRoot)
+            local data = objects[object]
+
+            if not (data and data.Highlight.Parent
+                and data.Billboard.Parent and data.Root.Parent) then
+                data = build(object)
+
+                if not data then
+                    return false
+                end
+            end
+
+            local text = cfg.Label(object, title)
+
+            if ESPSettings.ShowDistance and myRoot then
+                text = text .. "\n[" .. math.floor(
+                    (data.Root.Position - myRoot.Position).Magnitude) .. "m]"
+            end
+
+            if text ~= data.LastText then
+                data.LastText = text
+                data.Label.Text = text
+            end
+
+            if data.Color ~= color then
+                data.Color = color
+                data.Highlight.FillColor = color
+                data.Highlight.OutlineColor = color
+                data.Label.TextColor3 = color
+
+                -- borde blanco si el color es oscuro, para poder leerlo
+                data.Label.TextStrokeColor3 =
+                    (color.R + color.G + color.B < 0.9)
+                    and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
+
+                if data.Wire then
+                    data.Wire.Color3 = color
+                end
+            end
+
+            if data.Highlight.Enabled ~= ESPSettings.Highlight then
+                data.Highlight.Enabled = ESPSettings.Highlight
+            end
+
+            if data.Label.TextSize ~= ESPSettings.TextSize then
+                data.Label.TextSize = ESPSettings.TextSize
+            end
+
+            if data.IsWire then
+                updateWire(object, data)
+            end
+
+            return true
+        end
+
+        local function tick()
+            local character = LocalPlayer.Character
+            local myRoot = character
+                and character:FindFirstChild("HumanoidRootPart")
+            local live = {}
+
+            for object in pairs(tracked) do
+                if object.Parent then
+                    live[object] = false
+                else
+                    tracked[object] = nil
+                end
+            end
+
+            if cfg.Extra then
+                for object, title in pairs(cfg.Extra()) do
+                    live[object] = title
+                end
+            end
+
+            for object, title in pairs(live) do
+                update(object, title or nil, myRoot)
+            end
+
+            for object in pairs(objects) do
+                if live[object] == nil or not object.Parent then
+                    remove(object)
+                end
+            end
+        end
+
+        ESPMain:AddToggle(cfg.Id, {
+            Text = cfg.Text,
+            Tooltip = cfg.Tooltip,
+            Default = false,
+
+            Callback = function(Value)
+                enabled = Value
+                generation = generation + 1
+                stop()
+
+                if not Value then
+                    return
+                end
+
+                local mine = generation
+
+                if cfg.Words or cfg.Exact then
+                    index()
+                    connection = Workspace.DescendantAdded:Connect(consider)
+                end
+
+                task.spawn(function()
+                    while enabled and generation == mine do
+                        pcall(tick)
+                        task.wait(0.4)
+                    end
+                end)
+            end,
+        })
+
+        pcall(function()
+            Library:OnUnload(function()
+                enabled = false
+                generation = generation + 1
+                stop()
+            end)
+        end)
+
+        return function(Value)
+            color = Value
+        end
+    end
+
+    -- Noli: copias falsas del killer + generadores/items falsos
+    ESPSettings.SetHallucinationColor = makeESP({
+        Id = "ESPHallucinations",
+        Text = "ESP [Hallucinations] Noli",
+        Tooltip = "Noli: fake clones, generators and items.",
+        Name = "ESPHallucination",
+        Color = Color3.fromRGB(180, 80, 255),
+        Words = {"fake", "hallucin", "mirage"},
+        ModelsOnly = true,
+
+        -- copias de Noli: modelos en Killers que no son de ningun jugador
+        -- (solo si tambien hay un killer real)
+        Extra = function()
+            local result = {}
+            local playersFolder = Workspace:FindFirstChild("Players")
+            local killers = playersFolder
+                and playersFolder:FindFirstChild("Killers")
+
+            if not killers then
+                return result
+            end
+
+            local fakes = {}
+            local hasReal = false
+
+            for _, model in ipairs(killers:GetChildren()) do
+                if model:IsA("Model") then
+                    if Players:GetPlayerFromCharacter(model) then
+                        hasReal = true
+                    else
+                        fakes[#fakes + 1] = model
+                    end
+                end
+            end
+
+            if hasReal then
+                for _, model in ipairs(fakes) do
+                    result[model] = "Fake Noli"
+                end
+            end
+
+            return result
+        end,
+
+        Label = function(object, title)
+            if title == "Fake Noli" then
+                return "[Hallucinations]"
+            end
+
+            if object.Name == "FakeGenerator" then
+                return "Fake [Generator]"
+            end
+
+            return object.Name
+        end,
+    })
+
+    local function minionLabel(object)
+        local lower = string.lower(object.Name)
+
+        if string.find(lower, "pizzadeliveryrig", 1, true)
+            or string.find(lower, "mafia", 1, true) then
+            return "Minion [Coolkidd]"
+        elseif string.find(lower, "zombie", 1, true) then
+            return "Minion [1x1x1x1]"
+        elseif lower == "shadow" then
+            return "Trap [John Doe]"
+        elseif string.find(lower, "sentry", 1, true) then
+            return "Builderman Sentry"
+        elseif string.find(lower, "dispenser", 1, true) then
+            return "Builderman Dispenser"
+        elseif string.find(lower, "tripwire", 1, true) then
+            return "TaphTripwire"
+        end
+
+        return object.Name
+    end
+
+    makeESP({
+        Id = "ESPMinions",
+        Text = "ESP [Minions]",
+        Tooltip = "c00lkidd and 1x1x1x1 minions.",
+        Name = "ESPMinion",
+        Color = Color3.fromRGB(255, 90, 180),
+        Words = {"pizzadeliveryrig", "mafia", "zombie"},
+        ScanWorkspace = true,
+        Label = minionLabel,
+    })
+
+    -- Taph (tripwire, tripmine) y Builderman (sentry, dispenser)
+    ESPSettings.SetTrapColor = makeESP({
+        Id = "ESPTraps",
+        Text = "ESP [Traps]",
+        Tooltip = "Taph traps, sentry and dispenser.",
+        Name = "ESPTrap",
+        Color = Color3.fromRGB(255, 160, 40),
+        Words = {"tripwire", "tripmine", "sentry", "dispenser"},
+        WireWord = "tripwire",
+        ScanWorkspace = true,
+        Label = minionLabel,
+    })
+
+    -- John Doe: las huellas se llaman exactamente "shadow"
+    ESPSettings.SetJohnColor = makeESP({
+        Id = "ESPTrapsJohnDoe",
+        Text = "ESP [Traps] John Doe",
+        Tooltip = "John Doe footprint traps.",
+        Name = "ESPJohnDoe",
+        Color = Color3.fromRGB(0, 0, 0),
+        Exact = {shadow = true},
+        ScanWorkspace = true,
+        Label = minionLabel,
+    })
+end)()
 
 ESPMain:AddSlider("EventScanRate", {
     Text = "Scan Rate (s)",
@@ -5307,6 +6473,26 @@ pcall(function()
         end,
     })
 end)
+
+for _, item in ipairs({
+    {"Hallucination Color", "ESPHallucinationColor",
+        Color3.fromRGB(180, 80, 255), "SetHallucinationColor"},
+    {"Color Traps [Taph]", "ESPTrapColor",
+        Color3.fromRGB(255, 160, 40), "SetTrapColor"},
+    {"Color Traps [John Doe]", "ESPJohnDoeColor",
+        Color3.fromRGB(0, 0, 0), "SetJohnColor"},
+}) do
+    pcall(function()
+        ESPStyle:AddLabel(item[1]):AddColorPicker(item[2], {
+            Default = item[3],
+            Title = item[1],
+
+            Callback = function(Value)
+                ESPSettings[item[4]](Value)
+            end,
+        })
+    end)
+end
 
 --==================================================
 -- PESTANA ESTAMINA
@@ -5873,6 +7059,267 @@ end
 --==================================================
 
 local SettingsTab = Window:AddTab("Settings", "settings")
+;(function()
+    local box = SettingsTab:AddRightGroupbox("Extras", "sparkles")
+    local gui, running = nil, false
+    local stats, seen = {}, setmetatable({}, {__mode = "k"})
+
+    local order = {
+        {key = "exp", title = "EXP", color = Color3.fromRGB(98, 200, 255),
+            card = Color3.fromRGB(13, 33, 71), prefix = ""},
+        {key = "money", title = "Money", color = Color3.fromRGB(111, 227, 154),
+            card = Color3.fromRGB(12, 42, 44), prefix = "$"},
+        {key = "malice", title = "Malice", color = Color3.fromRGB(255, 122, 147),
+            card = Color3.fromRGB(44, 18, 48), prefix = ""},
+    }
+
+    -- nombres posibles de cada dato dentro de PlayerData
+    local names = {money = "money", killerchance = "malice",
+        malice = "malice", exp = "exp", xp = "exp", experience = "exp"}
+
+    local function make(class, props, parent)
+        local object = Instance.new(class)
+        for key, value in pairs(props) do object[key] = value end
+        object.Parent = parent
+        return object
+    end
+
+    local function round(object, radius)
+        make("UICorner", {CornerRadius = UDim.new(0, radius)}, object)
+    end
+
+    local function text(parent, props)
+        props.BackgroundTransparency = 1
+        props.Font = props.Font or Enum.Font.GothamBold
+        return make("TextLabel", props, parent)
+    end
+
+    -- solo suma lo que sube (gastar dinero o perder malicia no resta)
+    local function read()
+        local data = LocalPlayer:FindFirstChild("PlayerData")
+        if not data then return end
+
+        local function track(object, id, name, raw)
+            local key = names[string.lower(name)]
+
+            -- la EXP se guarda con el nombre del personaje:
+            -- PlayerData.Purchased.Survivors.Chance = 11366
+            local folder = object.Parent
+            if id == "Value" and folder
+                and (folder.Name == "Survivors" or folder.Name == "Killers")
+                and folder.Parent and folder.Parent.Name == "Purchased" then
+                key = "exp"
+            end
+
+            local now = key and tonumber(raw)
+            if not now then return end
+
+            local stat = stats[key]
+            stat.found = true
+
+            seen[object] = seen[object] or {}
+            local before = seen[object][id]
+            if before then
+                local gain = now - before
+                if gain > 0 then
+                    stat.total += gain
+                    stat.last = gain
+                end
+            end
+            seen[object][id] = now
+        end
+
+        for _, object in ipairs(data:GetDescendants()) do
+            if object:IsA("ValueBase") then
+                track(object, "Value", object.Name, object.Value)
+            end
+            for name, raw in pairs(object:GetAttributes()) do
+                track(object, name, name, raw)
+            end
+        end
+    end
+
+    -- hay partida mientras exista el mapa en Ingame
+    local function inMatch()
+        local map = workspace:FindFirstChild("Map")
+        local ingame = map and map:FindFirstChild("Ingame")
+        return ingame ~= nil and ingame:FindFirstChild("Map") ~= nil
+    end
+
+    local function resetTotals()
+        for _, stat in pairs(stats) do
+            stat.total, stat.last = 0, 0
+        end
+    end
+
+    local function format(number, prefix)
+        return prefix .. tostring(math.floor(number * 100 + 0.5) / 100)
+    end
+
+    local function destroy()
+        running = false
+        if gui then gui:Destroy() gui = nil end
+    end
+
+    local function create()
+        destroy()
+        table.clear(seen)
+        for _, item in ipairs(order) do
+            stats[item.key] = {total = 0, last = 0, found = false}
+        end
+
+        gui = Instance.new("ScreenGui")
+        gui.Name = "NightfallSession"
+        gui.ResetOnSpawn = false
+        gui.DisplayOrder = 997
+        local ok = pcall(function()
+            gui.Parent = gethui and gethui() or game:GetService("CoreGui")
+        end)
+        if not ok then gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+
+        local main = make("Frame", {
+            Size = UDim2.fromOffset(186, 70),
+            Position = UDim2.new(0, 12, 0.3, 0),
+            BackgroundColor3 = Color3.fromRGB(7, 13, 34),
+            BorderSizePixel = 0,
+            Active = true,
+        }, gui)
+        round(main, 10)
+        make("UIStroke", {Color = Color3.fromRGB(0, 110, 255), Thickness = 1.5}, main)
+
+        -- el titulo no tiene fondo propio, asi las esquinas quedan redondas
+        local header = make("Frame", {
+            Size = UDim2.new(1, 0, 0, 22),
+            BackgroundTransparency = 1,
+            Active = true,
+        }, main)
+
+        text(header, {Text = "NIGHTFALL", TextSize = 11,
+            TextColor3 = Color3.fromRGB(234, 244, 255),
+            Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -34, 1, 0),
+            TextXAlignment = Enum.TextXAlignment.Left})
+
+        local mini = make("TextButton", {Text = "-", TextSize = 18,
+            Font = Enum.Font.GothamBold, BackgroundTransparency = 1,
+            TextColor3 = Color3.fromRGB(143, 180, 240),
+            Position = UDim2.new(1, -28, 0, 0),
+            Size = UDim2.fromOffset(28, 22)}, header)
+
+        local body = make("Frame", {
+            Position = UDim2.fromOffset(0, 22),
+            Size = UDim2.new(1, 0, 0, 48),
+            BackgroundTransparency = 1,
+        }, main)
+
+        local small = false
+        mini.Activated:Connect(function()
+            small = not small
+            body.Visible = not small
+            main.Size = UDim2.fromOffset(186, small and 22 or 70)
+            mini.Text = small and "+" or "-"
+        end)
+
+        local labels = {}
+        for index, item in ipairs(order) do
+            local card = make("Frame", {
+                Position = UDim2.fromOffset(6 + (index - 1) * 60, 0),
+                Size = UDim2.fromOffset(54, 42),
+                BackgroundColor3 = item.card,
+                BorderSizePixel = 0,
+            }, body)
+            round(card, 7)
+
+            text(card, {Text = item.title, TextSize = 10, TextColor3 = item.color,
+                Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 12)})
+
+            labels[item.key] = {
+                total = text(card, {TextSize = 14, TextColor3 = item.color,
+                    Position = UDim2.fromOffset(0, 14),
+                    Size = UDim2.new(1, 0, 0, 15)}),
+                last = text(card, {TextSize = 9, Font = Enum.Font.Gotham,
+                    TextColor3 = Color3.fromRGB(157, 179, 221),
+                    Position = UDim2.fromOffset(0, 29),
+                    Size = UDim2.new(1, 0, 0, 11)}),
+            }
+        end
+
+        -- arrastrar desde el titulo
+        local dragging, startInput, startPos = nil, nil, nil
+        header.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch
+                or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging, startInput, startPos = input, input.Position, main.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = nil
+                    end
+                end)
+            end
+        end)
+        header.InputChanged:Connect(function(input)
+            if dragging and (input == dragging
+                or input.UserInputType == Enum.UserInputType.MouseMovement) then
+                local delta = input.Position - startInput
+                main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+                    startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            end
+        end)
+
+        running = true
+        local current = gui
+        local playing, resetAt = inMatch(), nil
+
+        task.spawn(function()
+            while running and gui == current do
+                pcall(read)
+
+                -- reinicia al empezar una partida y poco despues de volver al lobby
+                local now = inMatch()
+                if now ~= playing then
+                    playing = now
+                    if now then
+                        resetTotals()
+                        resetAt = nil
+                    else
+                        resetAt = os.clock() + 8
+                    end
+                end
+                if resetAt and os.clock() >= resetAt then
+                    resetTotals()
+                    resetAt = nil
+                end
+
+                for _, item in ipairs(order) do
+                    local stat, label = stats[item.key], labels[item.key]
+                    label.total.Text = stat.found
+                        and format(stat.total, item.prefix) or "?"
+                    label.last.Text = stat.last > 0
+                        and ("+" .. format(stat.last, item.prefix)) or "-"
+                end
+                task.wait(1)
+            end
+        end)
+    end
+
+    box:AddToggle("SessionPanel", {
+        Text = "Session Panel",
+        Tooltip = "EXP, money and malice earned in the current match.",
+        Default = false,
+        Callback = function(Value)
+            if Value then create() else destroy() end
+        end,
+    })
+
+    box:AddToggle("PerformanceMode", {
+        Text = "Performance Mode (Coming soon)",
+        Default = false,
+        Disabled = true,
+        DisabledTooltip = "Coming soon",
+    })
+
+    pcall(function() Library:OnUnload(destroy) end)
+end)()
+
 local NotifyGroup = SettingsTab:AddLeftGroupbox("Notifications")
 
 NotifyGroup:AddToggle("NotifyCustom", {
@@ -6000,8 +7447,24 @@ local addonsOk, addonsErr = pcall(function()
     ThemeManager:SetFolder("NightfallHub")
     SaveManager:SetFolder("NightfallHub/Forsaken")
 
+    ThemeManager:SetDefaultTheme({
+        FontColor = Color3.new(1, 1, 1),
+        MainColor = Color3.fromRGB(14, 22, 44),
+        AccentColor = Library.HubAccent,
+        BackgroundColor = Color3.fromRGB(6, 10, 24),
+        OutlineColor = Color3.fromRGB(30, 58, 110),
+    })
+    ThemeManager.BuiltInThemes["Default"][2].BackgroundImage = Library.HubBackground
+    Library.Scheme.BackgroundImage = Library.HubBackground
+
     SaveManager:BuildConfigSection(SettingsTab)
     ThemeManager:ApplyToTab(SettingsTab)
+
+    -- si el usuario no guardo un tema propio, pone el fondo del hub
+    local _, hasSavedTheme = ThemeManager:GetDefaultTheme()
+    if not hasSavedTheme and Library.Options.BackgroundImage then
+        Library.Options.BackgroundImage:SetValue(Library.HubBackground)
+    end
 
     SaveManager:LoadAutoloadConfig()
 end)
