@@ -3305,7 +3305,9 @@ local ScriptInfo = {
 
     -- Bug fixes (en ingles). Se agregan SOLO cuando un bug ya esta arreglado.
     -- Ejemplo: "Fixed the camera drifting away from the character"
-    BugFixes = {},
+    BugFixes = {
+        "Fixed Shedletsky Aimlock",
+    },
 }
 
 -- fondo y color por defecto
@@ -3393,7 +3395,6 @@ do
         "Auto tab (Auto Raging Pace)",
         "Aimlock tab",
         "Chance item filter",
-        "Fixed Shedletsky Aimlock",
     }) do
         addLine(NewBox, "+ " .. line, GREEN)
     end
